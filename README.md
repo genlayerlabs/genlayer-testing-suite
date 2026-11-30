@@ -173,7 +173,7 @@ environment: .env
 ```
 
 Key options:
-- **Networks**: `localnet`, `studio_devnet`, and `studionet` work out of the box. `testnet_bradbury` requires account keys.
+- **Networks**: `localnet`, `studio_devnet`, and `studionet` work out of the box. `testnet_bradbury` and `testnet_clarke` require account keys.
 - **Paths**: Where your contracts and artifacts live.
 - **Environment**: `.env` file for private keys.
 

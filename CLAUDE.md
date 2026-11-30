@@ -160,6 +160,7 @@ Networks are configured in `gltest.config.yaml`:
 - `localnet`: Local development (chain ID 61127)
 - `studio_devnet`: Hosted Studio preview (chain ID 61997)
 - `testnet_bradbury`: Public testnet, Bradbury Phase 3 (chain ID 4221)
+- `testnet_clarke`: Public testnet, Clarke (chain ID 4221)
 
 Paths can be configured in `gltest.config.yaml`:
 - `contracts`: Directory containing contract source files
