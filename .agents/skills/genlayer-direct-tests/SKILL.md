@@ -1,3 +1,8 @@
+---
+name: genlayer-direct-tests
+description: Write fast direct mode tests for GenLayer intelligent contracts. Use when writing or debugging tests that use the direct_vm / direct_deploy fixtures, mocking web or LLM calls, or testing validators with run_validator.
+---
+
 # Write Direct Mode Tests
 
 Write fast tests for GenLayer intelligent contracts using direct mode execution.

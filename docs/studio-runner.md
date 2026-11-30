@@ -247,6 +247,21 @@ assert tx_execution_succeeded(receipt)
 contract_address = extract_contract_address(receipt)
 ```
 
+### Multi-File Contracts
+
+A contract split over several files is a directory whose `__init__.py` defines the contract class, next to a GenVM
+`runner.json` manifest. Every other file in the directory is packed with it, readable by the contract under `/contract/`:
+
+```text
+contracts/multi_file_contract/
+├── __init__.py   # class MultiFileContract(gl.contract.Contract)
+├── other.py
+└── runner.json   # { "Depends": "py-genlayer-multi:latest" }
+```
+
+`get_contract_factory("MultiFileContract")` finds it by class name like any other contract. See
+`tests/examples/contracts/multi_file_contract/`
+
 ## Read Methods
 
 Read methods return values directly via `.call()`:

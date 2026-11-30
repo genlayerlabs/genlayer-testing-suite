@@ -258,10 +258,13 @@ def test_publish_workflow_is_tag_only_and_enforces_release_provenance():
     assert "--prerelease" in github_release
 
 
-def test_branching_doc_names_active_dev_branch_marker():
+def test_release_trains_doc_names_active_dev_branch_marker():
     root = Path(__file__).parents[1]
     active = (root / "support" / "ci" / "ACTIVE_DEV_BRANCH").read_text().strip()
-    doc = (root / "docs" / "BRANCHING.md").read_text()
+    doc = (
+        root / "docs" / "contributing" / "explanation" / "release-trains.md"
+    ).read_text()
+    current_train = doc.split("## Current Train")[1].split("\n## ")[0]
 
-    assert f"`{active}`" in doc.split("## Stable Branches")[0]
-    assert "(currently `" + active + "`)" in doc
+    assert f"`{active}`" in current_train
+    assert "(currently `" + active + "`)" in current_train
