@@ -21,6 +21,9 @@ BREAKING CHANGE: <what breaks and how to migrate>
    `🐛`
 6. **Body** — why, not what; the diff already says what
 
+The `commit-msg` hook, see [setup.md](setup.md#git-hooks), checks the type, scope, gitmoji and subject length, and
+rejects AI attribution
+
 ## Types and the Version
 
 `support/scripts/release.sh` derives the next version from these with python-semantic-release, configured in `releaserc.toml`

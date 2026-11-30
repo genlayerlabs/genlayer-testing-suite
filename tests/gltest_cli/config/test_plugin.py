@@ -81,7 +81,7 @@ def test_rpc_url(pytester):
 
         def test_rpc_url():
             general_config = get_general_config()
-            assert general_config.get_rpc_url() == 'http://custom-rpc-url:8545' 
+            assert general_config.get_rpc_url() == 'http://custom-rpc-url:8545'
     """)
 
     result = pytester.runpytest("--rpc-url=http://custom-rpc-url:8545", "-v")
@@ -187,7 +187,7 @@ def test_artifacts_dir_default_fallback(pytester):
             # Should use the default from config
             artifacts_dir = general_config.get_artifacts_dir()
             assert isinstance(artifacts_dir, Path)
-            # Default should be 'artifacts' 
+            # Default should be 'artifacts'
             assert str(artifacts_dir) == "artifacts"
 
     """)

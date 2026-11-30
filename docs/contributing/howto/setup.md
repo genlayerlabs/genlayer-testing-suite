@@ -21,6 +21,16 @@ glsim dependencies (fastapi, uvicorn, httpx, eth-account, numpy); without it `te
 Run `uv lock --check` before any unlocked `uv sync` or `uv run`: they silently rewrite a stale `uv.lock` and hide it.
 After changing dependencies in `pyproject.toml`, run `uv lock` and commit `uv.lock`
 
+## Git Hooks
+
+```bash
+uv run pre-commit install
+```
+
+`.pre-commit-config.yaml` formats Python with Black, fixes trailing whitespace and final newlines, checks local Markdown
+links and checks commit messages, see [committing.md](committing.md). `uv run pre-commit run --all-files` runs them on
+the whole tree with the `pre-commit` version from `uv.lock`
+
 ## Building
 
 ```bash

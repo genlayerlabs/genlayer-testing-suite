@@ -48,3 +48,8 @@ gltest_direct = "gltest.direct.pytest_plugin"
 [project.scripts]
 gltest = "gltest_cli.main:main"
 glsim = "glsim.__main__:main"
+
+[dependency-groups]
+dev = [
+    "pre-commit==4.7.0",
+]
