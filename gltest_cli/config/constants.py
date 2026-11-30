@@ -3,6 +3,7 @@ from genlayer_py.chains import (
     studio_devnet,
     studionet,
     testnet_bradbury,
+    testnet_clarke,
 )
 from genlayer_py.chains.localnet import SIMULATOR_JSON_RPC_URL
 from genlayer_py.types import GenLayerChain
@@ -18,6 +19,7 @@ STUDIO_CHAINS: dict[str, GenLayerChain] = {
 # Public testnets ship no default accounts: gltest.config.yaml must provide them
 TESTNET_CHAINS: dict[str, GenLayerChain] = {
     "testnet_bradbury": testnet_bradbury,
+    "testnet_clarke": testnet_clarke,
 }
 PRESET_CHAINS: dict[str, GenLayerChain] = {**STUDIO_CHAINS, **TESTNET_CHAINS}
 PRECONFIGURED_NETWORKS = list(PRESET_CHAINS)

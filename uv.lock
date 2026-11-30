@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.12"
 
 [[package]]
@@ -688,14 +688,14 @@ wheels = [
 
 [[package]]
 name = "genlayer-py"
-version = "0.19.0rc2"
+version = "0.19.2"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "web3" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/af/17/1a82ff1db9d6b33ca8a73c8edb9c1786860462ee1fa16eb5261e50b1b7ac/genlayer_py-0.19.0rc2.tar.gz", hash = "sha256:92056aa1b9eb336550a86c7cc3dbd9c7b10afd18d9d846d094e4bc7dd8d7224a", size = 90588, upload-time = "2026-09-03T14:22:46.187Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/df/19/55dd9cca4a2e393f26f03a5cb30e1468471cf8e7afcc9c5cd2674da18556/genlayer_py-0.19.2.tar.gz", hash = "sha256:b8c7a456523330b0383de77e234ef462516315ec1c956f2031c90300988c04e2", size = 94306, upload-time = "2026-11-26T13:12:08.458Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/8c/cb/b9df445c0aa09d0307561579b306e5a1133e736f1619b8bb1687ed8e8f50/genlayer_py-0.19.0rc2-py3-none-any.whl", hash = "sha256:40f96bb2b0ded2174a98533d199cbdfc57235255a5b8ed84a0b9464851cb708c", size = 106602, upload-time = "2026-09-03T14:22:45.109Z" },
+    { url = "https://files.pythonhosted.org/packages/47/97/9aebf5f8afe616cffee3a95b0166c7578a814e5971927026d8495b7e23eb/genlayer_py-0.19.2-py3-none-any.whl", hash = "sha256:f614fe2396ae43f7ed6cbb67e7a5d98ff319a8d71db09f7bdd274593e6ac26d6", size = 111080, upload-time = "2026-11-26T13:12:07.511Z" },
 ]
 
 [[package]]
@@ -724,7 +724,7 @@ requires-dist = [
     { name = "colorama", specifier = ">=0.4.6" },
     { name = "eth-account", marker = "extra == 'sim'", specifier = ">=0.10" },
     { name = "fastapi", marker = "extra == 'sim'", specifier = ">=0.100" },
-    { name = "genlayer-py", specifier = ">=0.19.0rc2,<0.20.0" },
+    { name = "genlayer-py", specifier = ">=0.19.2,<0.21.0" },
     { name = "httpx", marker = "extra == 'sim'", specifier = ">=0.24" },
     { name = "numpy", marker = "extra == 'sim'", specifier = ">=1.26" },
     { name = "pytest" },
