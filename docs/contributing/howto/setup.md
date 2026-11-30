@@ -29,7 +29,7 @@ uv run pre-commit install
 
 `.pre-commit-config.yaml` formats Python with Black, fixes trailing whitespace and final newlines, checks local Markdown
 links and checks commit messages, see [committing.md](committing.md). `uv run pre-commit run --all-files` runs them on
-the whole tree with the `pre-commit` version from `uv.lock`
+the whole tree, as CI does, with the `pre-commit` version from `uv.lock`
 
 ## Building
 

@@ -24,6 +24,9 @@ A PR targets the dev branch of the line its change ships in. 2 lines can be open
 | `Branch Policy` | required | every push to the PR |
 | `E2E Tests` | advisory on a dev branch, required to promote | a `/run-e2e` comment by a member or collaborator |
 
+`Tests` is the workflow: the suites on each Python version, `Pre-commit`, and `validate-end`, which fails unless every
+other job succeeded, so it is the 1 job to require
+
 `E2E Tests` runs the PR against the full stack from [genlayer-e2e](https://github.com/genlayerlabs/genlayer-e2e). Only
 branches listed in its `release-trains.yaml` are enrolled; a PR into another branch gets *Request needs attention*.
 Comment a plain `/run-e2e`; `/run-e2e all` is not needed and costs the shared runner budget

@@ -13,7 +13,8 @@
 | Examples | `tests/examples/` | a running network and funded accounts | no |
 | Cross-repo E2E | [genlayer-e2e](https://github.com/genlayerlabs/genlayer-e2e) | the full GenLayer stack | `E2E Tests`, on `/run-e2e`, see [pr.md](pr.md) |
 
-`Tests` runs on every PR and push to a `vX.Y-dev` branch, with Python 3.12 and 3.13
+`Tests` runs on every PR and push to a `vX.Y-dev` branch, with Python 3.12 and 3.13, next to the
+[git hooks](setup.md#git-hooks) on the whole tree
 
 ## What `Tests` Runs
 
