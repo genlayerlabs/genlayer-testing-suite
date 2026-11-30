@@ -127,9 +127,7 @@ class TestQueryLatestVersionTokenSafety:
             def do_GET(self):
                 seen["origin"] = self.headers.get("Authorization")
                 self.send_response(302)
-                self.send_header(
-                    "Location", f"http://127.0.0.1:{target.server_port}/x"
-                )
+                self.send_header("Location", f"http://127.0.0.1:{target.server_port}/x")
                 self.end_headers()
 
             def log_message(self, *a):

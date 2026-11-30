@@ -7,7 +7,6 @@ from gltest import (
 from gltest.assertions import tx_execution_succeeded
 from gltest_cli.config.general import get_general_config
 
-
 INITIAL_STATE_USER_A = "user_a_initial_state"
 UPDATED_STATE_USER_A = "user_a_updated_state"
 INITIAL_STATE_USER_B = "user_b_initial_state"

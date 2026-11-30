@@ -20,8 +20,10 @@ def main():
         "--validators", type=int, default=5, help="Number of validators (default: 5)"
     )
     parser.add_argument(
-        "--max-rotations", type=int, default=3,
-        help="Max leader rotations on disagreement (default: 3)"
+        "--max-rotations",
+        type=int,
+        default=3,
+        help="Max leader rotations on disagreement (default: 3)",
     )
     parser.add_argument(
         "--chain-id",
@@ -30,19 +32,20 @@ def main():
         help=f"Network/chain id reported by RPC (default: {DEFAULT_CHAIN_ID})",
     )
     parser.add_argument(
-        "--llm-provider", default=None,
-        help="Default LLM provider in format provider:model (e.g. openai:gpt-4o)"
+        "--llm-provider",
+        default=None,
+        help="Default LLM provider in format provider:model (e.g. openai:gpt-4o)",
     )
     parser.add_argument(
-        "--no-browser", action="store_true",
-        help="Disable Playwright browser for web requests (use httpx only)"
+        "--no-browser",
+        action="store_true",
+        help="Disable Playwright browser for web requests (use httpx only)",
     )
+    parser.add_argument("--verbose", "-v", action="store_true", help="Verbose logging")
     parser.add_argument(
-        "--verbose", "-v", action="store_true", help="Verbose logging"
-    )
-    parser.add_argument(
-        "--seed", default=None,
-        help="Deterministic seed for address generation. Random if omitted."
+        "--seed",
+        default=None,
+        help="Deterministic seed for address generation. Random if omitted.",
     )
 
     args = parser.parse_args()

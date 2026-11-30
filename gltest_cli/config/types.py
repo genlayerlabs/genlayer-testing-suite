@@ -197,12 +197,9 @@ class GeneralConfig:
         # important for custom Studio deployments: the endpoint and chain ID
         # must travel together or signed transactions use the preset's ID.
         network_config = self.user_config.networks.get(self.get_network_name())
-        uses_network_chain_type = (
-            self.plugin_config.chain_type is None
-            or (
-                network_config is not None
-                and self.plugin_config.chain_type == network_config.chain_type
-            )
+        uses_network_chain_type = self.plugin_config.chain_type is None or (
+            network_config is not None
+            and self.plugin_config.chain_type == network_config.chain_type
         )
         if (
             uses_network_chain_type

@@ -46,12 +46,14 @@ def create_web_handler(use_browser: bool = True) -> Callable:
     def _get_httpx():
         if state["httpx_client"] is None:
             import httpx
+
             state["httpx_client"] = httpx.Client(timeout=30, follow_redirects=True)
         return state["httpx_client"]
 
     def _get_browser():
         if state["browser"] is None:
             from playwright.sync_api import sync_playwright
+
             pw = sync_playwright().start()
             state["_pw"] = pw
             state["browser"] = pw.chromium.launch(headless=True)
@@ -101,11 +103,15 @@ def create_web_handler(use_browser: bool = True) -> Callable:
             return {"ok": {"response": resp}}
         except Exception as exc:
             # Return error as a failed HTTP response rather than crashing
-            return {"ok": {"response": {
-                "status": 502,
-                "headers": {},
-                "body": f"live_io web error: {exc}".encode("utf-8"),
-            }}}
+            return {
+                "ok": {
+                    "response": {
+                        "status": 502,
+                        "headers": {},
+                        "body": f"live_io web error: {exc}".encode("utf-8"),
+                    }
+                }
+            }
 
     return handler
 
@@ -131,6 +137,7 @@ def create_llm_handler(provider_config: str | None = None) -> Callable:
     def _get_client():
         if state["client"] is None:
             import httpx
+
             state["client"] = httpx.Client(timeout=120)
         return state["client"]
 

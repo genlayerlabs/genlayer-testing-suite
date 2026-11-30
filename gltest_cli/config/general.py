@@ -1,6 +1,5 @@
 from gltest_cli.config.types import GeneralConfig
 
-
 _general_config = GeneralConfig()
 
 

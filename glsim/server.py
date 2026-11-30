@@ -31,10 +31,10 @@ from .tx_decoder import (
     ADDRESS_ZERO,
 )
 
-
 # ---------------------------------------------------------------------------
 # JSON-RPC helpers
 # ---------------------------------------------------------------------------
+
 
 def _ok(result: Any, req_id: Any) -> dict:
     return {"jsonrpc": "2.0", "result": result, "id": req_id}
@@ -56,6 +56,7 @@ CONTRACT_ERROR = -32000  # application-level
 # ---------------------------------------------------------------------------
 # RPC method implementations
 # ---------------------------------------------------------------------------
+
 
 def _rpc_ping(state: StateStore, engine: SimEngine, params: dict) -> Any:
     return "pong"
@@ -215,7 +216,9 @@ def _rpc_sim_get_tx_receipt(state: StateStore, engine: SimEngine, params: dict) 
     return receipt
 
 
-def _rpc_sim_get_contract_schema(state: StateStore, engine: SimEngine, params: dict) -> Any:
+def _rpc_sim_get_contract_schema(
+    state: StateStore, engine: SimEngine, params: dict
+) -> Any:
     address = params.get("contract_address")
     if not address:
         raise ValueError("'contract_address' is required")
@@ -225,16 +228,26 @@ def _rpc_sim_get_contract_schema(state: StateStore, engine: SimEngine, params: d
     return schema
 
 
-def _rpc_gen_get_transaction_status(state: StateStore, engine: SimEngine, params: dict) -> Any:
-    tx_identifier = params.get("txId") or params.get("transaction_hash") or _positional(params, 0)
+def _rpc_gen_get_transaction_status(
+    state: StateStore, engine: SimEngine, params: dict
+) -> Any:
+    tx_identifier = (
+        params.get("txId") or params.get("transaction_hash") or _positional(params, 0)
+    )
     if isinstance(tx_identifier, dict):
-        tx_identifier = tx_identifier.get("txId") or tx_identifier.get("transaction_hash")
+        tx_identifier = tx_identifier.get("txId") or tx_identifier.get(
+            "transaction_hash"
+        )
     if not tx_identifier:
         raise ValueError("transaction hash is required")
 
     tx = None
     try:
-        gl_id = int(tx_identifier, 16) if isinstance(tx_identifier, str) else int(tx_identifier)
+        gl_id = (
+            int(tx_identifier, 16)
+            if isinstance(tx_identifier, str)
+            else int(tx_identifier)
+        )
         tx = state.get_tx_by_gl_id(gl_id)
     except (ValueError, TypeError):
         pass
@@ -284,7 +297,9 @@ def _resolve_block_number(state: StateStore, block_identifier: Any) -> int:
     raise ValueError("invalid block identifier")
 
 
-def _rpc_eth_get_block_by_number(state: StateStore, engine: SimEngine, params: dict) -> Any:
+def _rpc_eth_get_block_by_number(
+    state: StateStore, engine: SimEngine, params: dict
+) -> Any:
     """Return a minimal Ethereum-compatible block object."""
     block_identifier = params.get("block_number") or _positional(params, 0)
     include_transactions = params.get("include_transactions")
@@ -297,7 +312,9 @@ def _rpc_eth_get_block_by_number(state: StateStore, engine: SimEngine, params: d
 
     block_hash = f"0x{block_number:064x}"
     parent_hash = f"0x{max(block_number - 1, 0):064x}"
-    effective_now = datetime.now(timezone.utc) + timedelta(seconds=state._time_offset_seconds)
+    effective_now = datetime.now(timezone.utc) + timedelta(
+        seconds=state._time_offset_seconds
+    )
     timestamp_hex = hex(int(effective_now.timestamp()))
 
     block_txs = sorted(
@@ -468,7 +485,10 @@ def _fee_accounting_for_tx(tx: Transaction) -> dict[str, Any] | None:
 # SDK-compatible RPC methods
 # ---------------------------------------------------------------------------
 
-def _rpc_eth_send_raw_transaction(state: StateStore, engine: SimEngine, params: dict) -> Any:
+
+def _rpc_eth_send_raw_transaction(
+    state: StateStore, engine: SimEngine, params: dict
+) -> Any:
     raw_hex = _positional(params, 0)
     if not raw_hex:
         raise ValueError("raw transaction hex is required")
@@ -523,7 +543,11 @@ def _rpc_eth_send_raw_transaction(state: StateStore, engine: SimEngine, params: 
 
     if tx_type == "deploy":
         code_hex = decoded.get("code", "")
-        code_bytes = bytes.fromhex(code_hex[2:]) if code_hex.startswith("0x") else code_hex.encode()
+        code_bytes = (
+            bytes.fromhex(code_hex[2:])
+            if code_hex.startswith("0x")
+            else code_hex.encode()
+        )
         constructor_args = decoded.get("constructor_args")
         calldata_bytes = b""
         if constructor_args:
@@ -537,7 +561,9 @@ def _rpc_eth_send_raw_transaction(state: StateStore, engine: SimEngine, params: 
             captured_triggered_ops = engine.get_triggered_ops()
             return addr, b""
 
-        consensus = run_consensus(engine, execute_fn, engine.num_validators, engine.max_rotations)
+        consensus = run_consensus(
+            engine, execute_fn, engine.num_validators, engine.max_rotations
+        )
         tx.status = consensus.status
         if consensus.error:
             tx.error = consensus.error
@@ -562,7 +588,9 @@ def _rpc_eth_send_raw_transaction(state: StateStore, engine: SimEngine, params: 
             captured_triggered_ops = engine.get_triggered_ops()
             return result, encode_result_bytes(result)
 
-        consensus = run_consensus(engine, execute_fn, engine.num_validators, engine.max_rotations)
+        consensus = run_consensus(
+            engine, execute_fn, engine.num_validators, engine.max_rotations
+        )
         tx.status = consensus.status
         if consensus.error:
             tx.error = consensus.error
@@ -586,7 +614,9 @@ def _rpc_eth_send_raw_transaction(state: StateStore, engine: SimEngine, params: 
     return eth_tx_hash
 
 
-def _rpc_eth_get_transaction_receipt(state: StateStore, engine: SimEngine, params: dict) -> Any:
+def _rpc_eth_get_transaction_receipt(
+    state: StateStore, engine: SimEngine, params: dict
+) -> Any:
     """Ethereum-format receipt with NewTransaction event log.
 
     web3.py calls this internally from wait_for_transaction_receipt().
@@ -612,22 +642,28 @@ def _rpc_eth_get_transaction_receipt(state: StateStore, engine: SimEngine, param
     recipient_topic = "0x" + pad_address(tx.to_address or ADDRESS_ZERO)
     sender_topic = "0x" + pad_address(tx.raw_sender or tx.from_address)
 
-    logs = [{
-        "address": CONSENSUS_CONTRACT_ADDR,
-        "blockNumber": block_hex,
-        "blockHash": block_hash,
-        "transactionHash": tx.eth_tx_hash or tx_hash,
-        "transactionIndex": "0x0",
-        "logIndex": "0x0",
-        "removed": False,
-        "topics": [
-            NEW_TRANSACTION_TOPIC,
-            gl_tx_id_topic,
-            recipient_topic,
-            sender_topic,
-        ],
-        "data": "0x",
-    }] if tx.gl_tx_id else []
+    logs = (
+        [
+            {
+                "address": CONSENSUS_CONTRACT_ADDR,
+                "blockNumber": block_hex,
+                "blockHash": block_hash,
+                "transactionHash": tx.eth_tx_hash or tx_hash,
+                "transactionIndex": "0x0",
+                "logIndex": "0x0",
+                "removed": False,
+                "topics": [
+                    NEW_TRANSACTION_TOPIC,
+                    gl_tx_id_topic,
+                    recipient_topic,
+                    sender_topic,
+                ],
+                "data": "0x",
+            }
+        ]
+        if tx.gl_tx_id
+        else []
+    )
 
     return {
         "transactionHash": tx.eth_tx_hash or tx_hash,
@@ -645,7 +681,9 @@ def _rpc_eth_get_transaction_receipt(state: StateStore, engine: SimEngine, param
     }
 
 
-def _rpc_eth_get_transaction_by_hash(state: StateStore, engine: SimEngine, params: dict) -> Any:
+def _rpc_eth_get_transaction_by_hash(
+    state: StateStore, engine: SimEngine, params: dict
+) -> Any:
     """GenLayer Studio localnet format for transaction data.
 
     SDK's get_transaction() calls this with gl_tx_id hex.
@@ -673,7 +711,9 @@ def _rpc_eth_get_transaction_by_hash(state: StateStore, engine: SimEngine, param
         return None
 
     # Encode calldata as base64 for the response
-    calldata_b64 = base64.b64encode(tx.calldata_bytes).decode() if tx.calldata_bytes else ""
+    calldata_b64 = (
+        base64.b64encode(tx.calldata_bytes).decode() if tx.calldata_bytes else ""
+    )
     result_b64 = base64.b64encode(tx.result_bytes).decode() if tx.result_bytes else ""
 
     # Build consensus_data
@@ -707,23 +747,27 @@ def _rpc_eth_get_transaction_by_hash(state: StateStore, engine: SimEngine, param
     if tx.consensus_votes:
         # Real consensus data from consensus simulation
         for v_addr, vote in tx.consensus_votes.items():
-            validators.append({
-                **leader_receipt,
-                "mode": "validator",
-                "vote": vote,
-                "node_config": {**node_config, "address": v_addr},
-            })
+            validators.append(
+                {
+                    **leader_receipt,
+                    "mode": "validator",
+                    "vote": vote,
+                    "node_config": {**node_config, "address": v_addr},
+                }
+            )
         votes = dict(tx.consensus_votes)
     else:
         # Synthetic fallback for sim_deploy/sim_call paths
         for i in range(tx.num_validators):
             v_addr = f"0x{i:040x}"
-            validators.append({
-                **leader_receipt,
-                "mode": "validator",
-                "vote": "agree" if tx.status == TxStatus.FINALIZED else None,
-                "node_config": {**node_config, "address": v_addr},
-            })
+            validators.append(
+                {
+                    **leader_receipt,
+                    "mode": "validator",
+                    "vote": "agree" if tx.status == TxStatus.FINALIZED else None,
+                    "node_config": {**node_config, "address": v_addr},
+                }
+            )
             if tx.status == TxStatus.FINALIZED:
                 votes[v_addr] = "agree"
 
@@ -736,7 +780,9 @@ def _rpc_eth_get_transaction_by_hash(state: StateStore, engine: SimEngine, param
     status_name = tx.status.value  # "FINALIZED", "PENDING", "FAILED"
     tx_type = 0 if tx.type == "deploy" else 2
 
-    effective_now = datetime.now(timezone.utc) + timedelta(seconds=state._time_offset_seconds)
+    effective_now = datetime.now(timezone.utc) + timedelta(
+        seconds=state._time_offset_seconds
+    )
     now = effective_now.isoformat()
     fee_accounting = _fee_accounting_for_tx(tx)
 
@@ -752,10 +798,16 @@ def _rpc_eth_get_transaction_by_hash(state: StateStore, engine: SimEngine, param
         "valid_until": tx.valid_until,
         "salt_nonce": tx.salt_nonce,
         "fees_distribution": tx.fees_distribution,
-        **({"message_allocations": [
-            _normalise_message_allocation(allocation)
-            for allocation in tx.message_allocations
-        ]} if tx.message_allocations else {}),
+        **(
+            {
+                "message_allocations": [
+                    _normalise_message_allocation(allocation)
+                    for allocation in tx.message_allocations
+                ]
+            }
+            if tx.message_allocations
+            else {}
+        ),
         "message_allocations_count": tx.message_allocations_count,
         **({"fee_accounting": fee_accounting} if fee_accounting else {}),
         "gaslimit": 0,
@@ -820,7 +872,9 @@ def _rpc_gen_call(state: StateStore, engine: SimEngine, params: dict) -> Any:
     return result_bytes.hex()
 
 
-def _rpc_gen_get_contract_schema(state: StateStore, engine: SimEngine, params: dict) -> Any:
+def _rpc_gen_get_contract_schema(
+    state: StateStore, engine: SimEngine, params: dict
+) -> Any:
     """Get contract schema in SDK ContractSchema format."""
     address = _positional(params, 0) or params.get("contract_address")
     if not address:
@@ -832,7 +886,9 @@ def _rpc_gen_get_contract_schema(state: StateStore, engine: SimEngine, params: d
     return schema
 
 
-def _rpc_gen_get_contract_schema_for_code(state: StateStore, engine: SimEngine, params: dict) -> Any:
+def _rpc_gen_get_contract_schema_for_code(
+    state: StateStore, engine: SimEngine, params: dict
+) -> Any:
     """Get contract schema from hex-encoded source code."""
     code_hex = _positional(params, 0)
     if not code_hex:
@@ -890,17 +946,20 @@ def _rpc_sim_call_sdk(state: StateStore, engine: SimEngine, params: dict) -> Any
         fee_accounting = _fee_accounting_from_parts(
             fee_value=fees.get("feeValue", fees.get("fee_value", req.get("value", 0))),
             fees_distribution=fees.get("distribution"),
-            message_allocations=fees.get("messageAllocations") or fees.get("message_allocations"),
+            message_allocations=fees.get("messageAllocations")
+            or fees.get("message_allocations"),
         )
         receipt = {
             "status": "FINALIZED",
             "result": result,
             "consensus_data": {
-                "leader_receipt": [{
-                    "execution_result": "SUCCESS",
-                    "calldata": calldata_b64,
-                    "result": result_b64,
-                }],
+                "leader_receipt": [
+                    {
+                        "execution_result": "SUCCESS",
+                        "calldata": calldata_b64,
+                        "result": result_b64,
+                    }
+                ],
             },
         }
         if fee_accounting:
@@ -912,7 +971,9 @@ def _rpc_sim_call_sdk(state: StateStore, engine: SimEngine, params: dict) -> Any
     return _rpc_sim_call(state, engine, params)
 
 
-def _rpc_sim_estimate_transaction_fees(state: StateStore, engine: SimEngine, params: dict) -> Any:
+def _rpc_sim_estimate_transaction_fees(
+    state: StateStore, engine: SimEngine, params: dict
+) -> Any:
     """Studio-compatible fee-estimate RPC for SDK one-call helpers.
 
     GLSim remains gasless; this method validates the simulated write path and
@@ -924,11 +985,15 @@ def _rpc_sim_estimate_transaction_fees(state: StateStore, engine: SimEngine, par
 
     receipt = _rpc_sim_call_sdk(state, engine, params)
     if not isinstance(receipt, dict):
-        raise ValueError("sim_estimateTransactionFees requires SDK-format sim_call params")
+        raise ValueError(
+            "sim_estimateTransactionFees requires SDK-format sim_call params"
+        )
 
     fees = req.get("fees") if isinstance(req.get("fees"), dict) else {}
     distribution = fees.get("distribution") or {}
-    message_allocations = fees.get("messageAllocations") or fees.get("message_allocations") or []
+    message_allocations = (
+        fees.get("messageAllocations") or fees.get("message_allocations") or []
+    )
     fee_value = fees.get("feeValue", fees.get("fee_value", req.get("value", 0)))
     fee_accounting = receipt.get("fee_accounting") or _fee_accounting_from_parts(
         fee_value=fee_value,
@@ -953,12 +1018,15 @@ def _rpc_sim_estimate_transaction_fees(state: StateStore, engine: SimEngine, par
 # Dispatch table
 # ---------------------------------------------------------------------------
 
+
 def _rpc_sim_create_snapshot(state: StateStore, engine: SimEngine, params: dict) -> Any:
     """Create a state snapshot, return snapshot ID."""
     return engine.create_snapshot()
 
 
-def _rpc_sim_restore_snapshot(state: StateStore, engine: SimEngine, params: dict) -> Any:
+def _rpc_sim_restore_snapshot(
+    state: StateStore, engine: SimEngine, params: dict
+) -> Any:
     """Restore state to a snapshot. Returns True on success."""
     snapshot_id = _positional(params, 0)
     if snapshot_id is None:
@@ -985,9 +1053,9 @@ def _rpc_sim_install_mocks(state: StateStore, engine: SimEngine, params: dict) -
 def _rpc_sim_get_mocks(state: StateStore, engine: SimEngine, params: dict) -> Any:
     """Return currently installed persistent mocks."""
     return {
-        "llm": dict(getattr(engine, '_persistent_llm_mocks', {})),
-        "web": dict(getattr(engine, '_persistent_web_mocks', {})),
-        "strict": bool(getattr(engine.vm, '_strict_mock_mode', False)),
+        "llm": dict(getattr(engine, "_persistent_llm_mocks", {})),
+        "web": dict(getattr(engine, "_persistent_web_mocks", {})),
+        "strict": bool(getattr(engine.vm, "_strict_mock_mode", False)),
     }
 
 
@@ -997,7 +1065,10 @@ def _rpc_sim_increase_time(state: StateStore, engine: SimEngine, params: dict) -
     if seconds is None:
         raise ValueError("seconds is required")
     total = state.increase_time(int(seconds))
-    return {"total_offset_seconds": total, "effective_datetime": state.get_effective_datetime()}
+    return {
+        "total_offset_seconds": total,
+        "effective_datetime": state.get_effective_datetime(),
+    }
 
 
 def _rpc_sim_set_time(state: StateStore, engine: SimEngine, params: dict) -> Any:
@@ -1006,7 +1077,10 @@ def _rpc_sim_set_time(state: StateStore, engine: SimEngine, params: dict) -> Any
     if not iso_datetime:
         raise ValueError("datetime (ISO format) is required")
     total = state.set_time(str(iso_datetime))
-    return {"total_offset_seconds": total, "effective_datetime": state.get_effective_datetime()}
+    return {
+        "total_offset_seconds": total,
+        "effective_datetime": state.get_effective_datetime(),
+    }
 
 
 def _rpc_sim_get_time(state: StateStore, engine: SimEngine, params: dict) -> Any:
@@ -1061,12 +1135,15 @@ RPC_METHODS = {
 # Helpers
 # ---------------------------------------------------------------------------
 
+
 def _positional(params: dict, idx: int) -> Any:
     """Get positional param from a dict that may have integer keys."""
     return params.get(idx)
 
 
-def _apply_time_context(engine: SimEngine, state: StateStore, sim_config: dict | None = None) -> None:
+def _apply_time_context(
+    engine: SimEngine, state: StateStore, sim_config: dict | None = None
+) -> None:
     """Apply time offset or explicit genvm_datetime to the VM before execution.
 
     Priority: explicit genvm_datetime in sim_config > global time offset > wall clock.
@@ -1119,9 +1196,9 @@ def _clear_sim_config_mocks(engine: SimEngine) -> None:
 
 def _reinstall_persistent_mocks(engine: SimEngine) -> None:
     """Re-apply persistent mocks set via sim_installMocks."""
-    for pattern, resp in getattr(engine, '_persistent_llm_mocks', {}).items():
+    for pattern, resp in getattr(engine, "_persistent_llm_mocks", {}).items():
         engine.vm.mock_llm(pattern, resp)
-    for url_pat, resp in getattr(engine, '_persistent_web_mocks', {}).items():
+    for url_pat, resp in getattr(engine, "_persistent_web_mocks", {}).items():
         engine.vm.mock_web(url_pat, resp)
 
 
@@ -1152,7 +1229,9 @@ def _materialize_triggered_transactions(
 
     created_hashes: list[str] = []
     for idx, deploy_addr in enumerate(deploy_addresses):
-        child_hash = state.generate_tx_hash(f"trigger:{parent_tx.hash}:{idx}:{deploy_addr}")
+        child_hash = state.generate_tx_hash(
+            f"trigger:{parent_tx.hash}:{idx}:{deploy_addr}"
+        )
         child_tx = Transaction(
             hash=child_hash,
             from_address=parent_tx.to_address or parent_tx.from_address,
@@ -1193,6 +1272,7 @@ def _normalize_params(params) -> dict:
 # App factory
 # ---------------------------------------------------------------------------
 
+
 def create_app(
     num_validators: int = 1,
     max_rotations: int = 3,
@@ -1208,6 +1288,7 @@ def create_app(
     llm_handler = None
     try:
         from .live_io import create_web_handler, create_llm_handler
+
         web_handler = create_web_handler(use_browser=use_browser)
         llm_handler = create_llm_handler(provider_config=llm_provider)
     except ImportError:
@@ -1250,7 +1331,9 @@ def create_app(
 
         # Batch support
         if isinstance(body, list):
-            results = [_handle_single(body_item, state, engine, verbose) for body_item in body]
+            results = [
+                _handle_single(body_item, state, engine, verbose) for body_item in body
+            ]
             return JSONResponse(results)
 
         return JSONResponse(_handle_single(body, state, engine, verbose))
@@ -1258,10 +1341,16 @@ def create_app(
     return app
 
 
-def _handle_single(body: dict, state: StateStore, engine: SimEngine, verbose: bool) -> dict:
+def _handle_single(
+    body: dict, state: StateStore, engine: SimEngine, verbose: bool
+) -> dict:
     req_id = body.get("id")
 
-    if not isinstance(body, dict) or body.get("jsonrpc") != "2.0" or "method" not in body:
+    if (
+        not isinstance(body, dict)
+        or body.get("jsonrpc") != "2.0"
+        or "method" not in body
+    ):
         return _error(INVALID_REQUEST, "Invalid JSON-RPC 2.0 request", req_id)
 
     method_name = body["method"]
@@ -1286,7 +1375,9 @@ def _handle_single(body: dict, state: StateStore, engine: SimEngine, verbose: bo
 # Server runner
 # ---------------------------------------------------------------------------
 
+
 def run_server(app: FastAPI, host: str = "127.0.0.1", port: int = 4000) -> None:
     """Run the glsim server with uvicorn."""
     import uvicorn
+
     uvicorn.run(app, host=host, port=port)

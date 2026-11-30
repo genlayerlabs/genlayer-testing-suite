@@ -121,12 +121,16 @@ def test_transact_threads_fee_params_to_sdk(monkeypatch):
 
 def test_deploy_threads_fee_params_to_sdk(monkeypatch):
     client = FakeClient()
-    monkeypatch.setattr("gltest.contracts.contract_factory.get_gl_client", lambda: client)
+    monkeypatch.setattr(
+        "gltest.contracts.contract_factory.get_gl_client", lambda: client
+    )
     monkeypatch.setattr(
         "gltest.contracts.contract_factory.get_general_config",
         lambda: FakeGeneralConfig(),
     )
-    factory = ContractFactory(contract_name="Example", contract_code="class Example: pass")
+    factory = ContractFactory(
+        contract_name="Example", contract_code="class Example: pass"
+    )
     fees = {
         "distribution": {"leaderTimeunitsAllocation": 1},
         "messageAllocations": [],

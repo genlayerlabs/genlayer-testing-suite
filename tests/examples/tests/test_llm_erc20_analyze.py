@@ -1,7 +1,6 @@
 from gltest import get_contract_factory, get_default_account, create_account
 from datetime import datetime, timezone
 
-
 TOKEN_TOTAL_SUPPLY = 1000
 TRANSFER_AMOUNT = 100
 

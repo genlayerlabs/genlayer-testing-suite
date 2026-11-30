@@ -34,12 +34,17 @@ DEFAULT_CREATE2_CODE_HASH = bytes(32)
 
 def _now_iso() -> str:
     """Return current UTC time as ISO string (default for _datetime)."""
-    return _dt_module.datetime.now(_dt_module.timezone.utc).isoformat().replace('+00:00', 'Z')
+    return (
+        _dt_module.datetime.now(_dt_module.timezone.utc)
+        .isoformat()
+        .replace("+00:00", "Z")
+    )
 
 
 @dataclass
 class Snapshot:
     """Full VM state snapshot for revert functionality."""
+
     id: int
     storage_data: Dict[bytes, bytes]
     balances: Dict[bytes, int]
@@ -83,9 +88,9 @@ class InmemManager:
 
         needed = off + length
         if len(mem) < needed:
-            mem.extend(b'\x00' * (needed - len(mem)))
+            mem.extend(b"\x00" * (needed - len(mem)))
 
-        return bytes(memoryview(mem)[off:off + length])
+        return bytes(memoryview(mem)[off : off + length])
 
     def do_write(self, slot_id: bytes, off: int, what: bytes) -> None:
         res = self._parts.get(slot_id)
@@ -101,15 +106,12 @@ class InmemManager:
 
         needed = off + length
         if len(mem) < needed:
-            mem.extend(b'\x00' * (needed - len(mem)))
+            mem.extend(b"\x00" * (needed - len(mem)))
 
-        memoryview(mem)[off:off + length] = what_view
+        memoryview(mem)[off : off + length] = what_view
 
     def snapshot(self) -> Dict[bytes, bytes]:
-        return {
-            slot_id: bytes(mem)
-            for slot_id, (_, mem) in self._parts.items()
-        }
+        return {slot_id: bytes(mem) for slot_id, (_, mem) in self._parts.items()}
 
     def restore(self, data: Dict[bytes, bytes]) -> None:
         self._parts.clear()
@@ -121,7 +123,7 @@ class InmemManager:
 class Slot:
     """Storage slot compatible with genlayer.storage."""
 
-    __slots__ = ('id', 'manager', '_indir_cache')
+    __slots__ = ("id", "manager", "_indir_cache")
 
     def __init__(self, slot_id: bytes, manager: InmemManager):
         self.id = slot_id
@@ -140,11 +142,11 @@ class Slot:
 
     def indirect(self, off: int) -> "Slot":
         hasher = self._indir_cache.copy()
-        hasher.update(off.to_bytes(4, 'little'))
+        hasher.update(off.to_bytes(4, "little"))
         return self.manager.get_store_slot(hasher.digest())
 
 
-ROOT_SLOT_ID = b'\x00' * 32
+ROOT_SLOT_ID = b"\x00" * 32
 
 
 @dataclass
@@ -183,7 +185,9 @@ class VMContext:
     _snapshot_counter: int = 0
 
     # Mocks
-    _web_mocks: List[Tuple[Pattern, MockedWebResponseData]] = field(default_factory=list)
+    _web_mocks: List[Tuple[Pattern, MockedWebResponseData]] = field(
+        default_factory=list
+    )
     _llm_mocks: List[Tuple[Pattern, str]] = field(default_factory=list)
 
     # Expect revert
@@ -321,10 +325,7 @@ class VMContext:
         self._live_llm_handler = snap.live_llm_handler
         self._refresh_gl_message()
 
-        self._snapshots = {
-            k: v for k, v in self._snapshots.items()
-            if k <= snapshot_id
-        }
+        self._snapshots = {k: v for k, v in self._snapshots.items() if k <= snapshot_id}
 
     def mock_web(
         self,
@@ -477,28 +478,24 @@ class VMContext:
             @classmethod
             def now(cls, tz=None):
                 ts = _vm_ref._datetime
-                warped = _OrigDatetime.fromisoformat(ts.replace('Z', '+00:00'))
+                warped = _OrigDatetime.fromisoformat(ts.replace("Z", "+00:00"))
                 if tz is not None:
                     return warped.astimezone(tz)
                 return warped.replace(tzinfo=None)
 
         with ExitStack() as stack:
             wasi_mock.set_vm(self)
-            sys.modules['_genlayer_wasi'] = wasi_mock
+            sys.modules["_genlayer_wasi"] = wasi_mock
 
-            stack.enter_context(
-                patch('os.fdopen', wasi_mock.patched_fdopen)
-            )
-            stack.enter_context(
-                patch.object(_dt_module, 'datetime', _WarpedDatetime)
-            )
+            stack.enter_context(patch("os.fdopen", wasi_mock.patched_fdopen))
+            stack.enter_context(patch.object(_dt_module, "datetime", _WarpedDatetime))
             stack.callback(self._cleanup_after_deactivate)
 
             try:
                 yield self
             finally:
-                if '_genlayer_wasi' in sys.modules:
-                    del sys.modules['_genlayer_wasi']
+                if "_genlayer_wasi" in sys.modules:
+                    del sys.modules["_genlayer_wasi"]
                 wasi_mock.clear_vm()
 
     def _cleanup_after_deactivate(self) -> None:
@@ -508,7 +505,7 @@ class VMContext:
         self._warn_unused_mocks()
 
         # Restore original stdin if we replaced it
-        stdin_fd = getattr(self, '_original_stdin_fd', None)
+        stdin_fd = getattr(self, "_original_stdin_fd", None)
         if stdin_fd is not None:
             try:
                 _os.dup2(stdin_fd, 0)
@@ -518,29 +515,28 @@ class VMContext:
             self._original_stdin_fd = None
 
         # Collect SDK root paths before removing them from sys.path
-        sdk_roots = [p for p in sys.path if 'gltest-direct' in p]
+        sdk_roots = [p for p in sys.path if "gltest-direct" in p]
 
         # Remove all modules loaded from SDK paths (path-based eviction).
         # This catches genlayer.*, genlayer_embeddings.*, and any future
         # SDK addon — any module whose file lives under an SDK root.
         modules_to_remove = []
         for key, mod in sys.modules.items():
-            if key.startswith('_contract_') or key.startswith('_deployed_'):
+            if key.startswith("_contract_") or key.startswith("_deployed_"):
                 modules_to_remove.append(key)
                 continue
-            mod_file = getattr(mod, '__file__', None) or ''
+            mod_file = getattr(mod, "__file__", None) or ""
             if any(mod_file.startswith(root) for root in sdk_roots):
                 modules_to_remove.append(key)
         for mod in modules_to_remove:
             sys.modules.pop(mod, None)
 
         # Remove SDK cache paths from sys.path to avoid stale SDK version conflicts
-        sys.path[:] = [
-            p for p in sys.path
-            if 'gltest-direct' not in p
-        ]
+        sys.path[:] = [p for p in sys.path if "gltest-direct" not in p]
 
-    def _match_web_mock(self, url: str, method: str = "GET") -> Optional[MockedWebResponseData]:
+    def _match_web_mock(
+        self, url: str, method: str = "GET"
+    ) -> Optional[MockedWebResponseData]:
         for i, (pattern, response) in enumerate(self._web_mocks):
             if pattern.search(url):
                 if response.get("method", "GET") == method:
@@ -560,6 +556,7 @@ class VMContext:
         if not self._strict_mocks:
             return
         import warnings
+
         for i, (pattern, _) in enumerate(self._web_mocks):
             if i not in self._web_mocks_hit:
                 warnings.warn(
@@ -582,9 +579,9 @@ class VMContext:
     def _to_bytes(self, addr: Any) -> bytes:
         if isinstance(addr, bytes):
             return addr
-        if hasattr(addr, 'as_bytes'):
+        if hasattr(addr, "as_bytes"):
             return addr.as_bytes
-        if hasattr(addr, '__bytes__'):
+        if hasattr(addr, "__bytes__"):
             return bytes(addr)
         if isinstance(addr, str):
             if addr.startswith("0x"):
@@ -604,7 +601,7 @@ class VMContext:
         trigger a fresh import as that would read from stdin before message is
         injected.
         """
-        if 'genlayer.message' not in sys.modules:
+        if "genlayer.message" not in sys.modules:
             return
 
         try:
@@ -615,14 +612,14 @@ class VMContext:
             if sender is not None and not isinstance(sender, Address):
                 if isinstance(sender, bytes):
                     sender = Address(sender)
-                elif hasattr(sender, 'as_bytes'):
+                elif hasattr(sender, "as_bytes"):
                     sender = Address(sender.as_bytes)
 
             origin = self.origin
             if origin is not None and not isinstance(origin, Address):
                 if isinstance(origin, bytes):
                     origin = Address(origin)
-                elif hasattr(origin, 'as_bytes'):
+                elif hasattr(origin, "as_bytes"):
                     origin = Address(origin.as_bytes)
 
             sync_message_context(

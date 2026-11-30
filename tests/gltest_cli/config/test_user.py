@@ -312,7 +312,10 @@ def test_load_user_config(mock_load_dotenv, mock_file):
     # Check testnet_bradbury network
     assert isinstance(config.networks["testnet_bradbury"], NetworkConfigData)
     assert config.networks["testnet_bradbury"].id == 4221
-    assert config.networks["testnet_bradbury"].url == "https://rpc.testnet-chain.genlayer.com"
+    assert (
+        config.networks["testnet_bradbury"].url
+        == "https://rpc.testnet-chain.genlayer.com"
+    )
     assert config.networks["testnet_bradbury"].accounts == ["0x123", "0x456"]
     assert config.networks["testnet_bradbury"].from_account == "0x123"
 

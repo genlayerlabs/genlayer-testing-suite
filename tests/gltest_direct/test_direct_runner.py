@@ -15,7 +15,6 @@ from pathlib import Path
 from gltest.direct import VMContext, deploy_contract, create_address
 from gltest.direct.wasi_mock import ContractRollback, MockNotFoundError
 
-
 # Path to example contracts
 CONTRACTS_DIR = Path(__file__).parent.parent / "examples" / "contracts"
 
@@ -147,8 +146,7 @@ class TestMocking:
         """Web mocks can be registered and matched."""
         vm = VMContext()
         vm.mock_web(
-            r"api\.example\.com/price",
-            {"status": 200, "body": '{"price": 42000}'}
+            r"api\.example\.com/price", {"status": 200, "body": '{"price": 42000}'}
         )
 
         result = vm._match_web_mock("https://api.example.com/price/btc")
@@ -221,6 +219,7 @@ class TestActivation:
     def test_activate_context(self):
         """VM activation injects WASI mock."""
         import sys
+
         vm = VMContext()
 
         with vm.activate():
@@ -365,7 +364,7 @@ class TestNondetRestrictions:
             gl_vm.run_nondet(failing_leader, lambda r: True)
 
         # Flag must be cleared after exception
-        assert not getattr(vm, '_in_nondet', False)
+        assert not getattr(vm, "_in_nondet", False)
 
         # Cross-contract call should work now (outside nondet)
         request = {

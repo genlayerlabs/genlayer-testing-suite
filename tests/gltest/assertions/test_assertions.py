@@ -27,7 +27,7 @@ GENLAYER_GENVM_TRANSACTION = {
                 },
             }
         ]
-    }
+    },
 }
 
 GENLAYER_GENVM_EMPTY_STDERR = {
@@ -42,7 +42,7 @@ GENLAYER_GENVM_EMPTY_STDERR = {
                 },
             }
         ]
-    }
+    },
 }
 
 GENLAYER_GENVM_NO_STDOUT = {
@@ -54,7 +54,7 @@ GENLAYER_GENVM_NO_STDOUT = {
                 "genvm_result": {"stderr": "Error occurred"},
             }
         ]
-    }
+    },
 }
 
 GENLAYER_GENVM_FAILED = {
@@ -69,7 +69,7 @@ GENLAYER_GENVM_FAILED = {
                 },
             }
         ]
-    }
+    },
 }
 
 

@@ -109,9 +109,7 @@ class FeeProfileCollector:
                 {
                     "executionBudgetPerRound": execution_consumed
                     + execution_fee_report_total,
-                    "totalMessageFees": max(
-                        message_consumed, genvm_message_consumed
-                    ),
+                    "totalMessageFees": max(message_consumed, genvm_message_consumed),
                 }
             )
             return observation
@@ -202,9 +200,7 @@ class FeeProfileCollector:
 
         leader_receipt = consensus_data.get("leader_receipt")
         leader_receipts = (
-            leader_receipt
-            if isinstance(leader_receipt, list)
-            else [leader_receipt]
+            leader_receipt if isinstance(leader_receipt, list) else [leader_receipt]
         )
         for item in leader_receipts:
             receipt_item = self._dict_or_none(item)

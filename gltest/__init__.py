@@ -11,7 +11,6 @@ from gltest.contracts import get_contract_factory
 from gltest.network import get_current_chain_type, get_current_network
 from gltest.validators import get_validator_factory
 
-
 __all__ = [
     "create_account",
     "create_accounts",

@@ -18,6 +18,7 @@ T = TypeVar("T")
 
 # ---------- genlayer_embeddings stub ----------
 
+
 class _EuclideanDistanceSquared:
     __gl_allow_storage__ = True
 
@@ -56,7 +57,9 @@ class _VecDB:
         if name == "_entries":
             self._entries: List[_VecDBEntry] = []
             return self._entries
-        raise AttributeError(f"'{type(self).__name__}' object has no attribute '{name}'")
+        raise AttributeError(
+            f"'{type(self).__name__}' object has no attribute '{name}'"
+        )
 
     def insert(self, embedding: Any, value: Any) -> None:
         self._entries.append(_VecDBEntry(embedding=embedding, value=value))
@@ -88,13 +91,15 @@ class _SentenceTransformer:
 
     def __call__(self, text: str) -> Any:
         import numpy as np
+
         # Return deterministic pseudo-embedding based on text hash
         import hashlib
+
         h = hashlib.sha256(text.encode()).digest()
         # Use hash bytes to seed a small array
         rng = [b / 255.0 for b in h]
         # Tile to fill 384 dims
-        vec = (rng * (self._dim // len(rng) + 1))[:self._dim]
+        vec = (rng * (self._dim // len(rng) + 1))[: self._dim]
         return np.array(vec, dtype=np.float32)
 
 

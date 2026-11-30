@@ -3,7 +3,9 @@ from pathlib import Path
 
 from glsim.state import DEFAULT_CHAIN_ID
 
-STORAGE_CONTRACT = str(Path(__file__).parent.parent / "examples" / "contracts" / "storage.py")
+STORAGE_CONTRACT = str(
+    Path(__file__).parent.parent / "examples" / "contracts" / "storage.py"
+)
 
 
 @pytest.fixture
@@ -12,7 +14,9 @@ def client():
     from glsim.server import create_app
     from starlette.testclient import TestClient
 
-    app = create_app(num_validators=1, llm_provider=None, use_browser=False, verbose=False)
+    app = create_app(
+        num_validators=1, llm_provider=None, use_browser=False, verbose=False
+    )
     with TestClient(app) as c:
         yield c
 
@@ -31,15 +35,20 @@ def _rpc(client, method, params=None, req_id=1):
 
 def _deploy(client, args=None):
     """Helper: deploy storage contract, return address + tx_hash."""
-    data = _rpc(client, "sim_deploy", {
-        "code_path": STORAGE_CONTRACT,
-        "args": args or ["initial"],
-    })
+    data = _rpc(
+        client,
+        "sim_deploy",
+        {
+            "code_path": STORAGE_CONTRACT,
+            "args": args or ["initial"],
+        },
+    )
     assert "result" in data, f"Deploy failed: {data}"
     return data["result"]["contract_address"], data["result"]["tx_hash"]
 
 
 # -- Basic RPC --
+
 
 def test_health(client):
     resp = client.get("/health")
@@ -79,6 +88,7 @@ def test_invalid_request(client):
 
 # -- Deploy / Read / Write --
 
+
 def test_deploy_and_read_write(client):
     addr, _ = _deploy(client, ["hello"])
 
@@ -87,9 +97,15 @@ def test_deploy_and_read_write(client):
     assert data["result"]["result"] == "hello"
 
     # Write
-    data = _rpc(client, "sim_call", {
-        "to": addr, "method": "update_storage", "args": ["world"],
-    })
+    data = _rpc(
+        client,
+        "sim_call",
+        {
+            "to": addr,
+            "method": "update_storage",
+            "args": ["world"],
+        },
+    )
     assert "result" in data
 
     # Read updated
@@ -110,6 +126,7 @@ def test_multiple_deploys(client):
 
 # -- Transactions --
 
+
 def test_tx_receipt_deploy(client):
     addr, tx_hash = _deploy(client)
     data = _rpc(client, "sim_getTransactionReceipt", {"transaction_hash": tx_hash})
@@ -120,11 +137,19 @@ def test_tx_receipt_deploy(client):
 
 def test_tx_receipt_call(client):
     addr, _ = _deploy(client)
-    call_data = _rpc(client, "sim_call", {
-        "to": addr, "method": "update_storage", "args": ["new"],
-    })
+    call_data = _rpc(
+        client,
+        "sim_call",
+        {
+            "to": addr,
+            "method": "update_storage",
+            "args": ["new"],
+        },
+    )
     tx_hash = call_data["result"]["tx_hash"]
-    receipt = _rpc(client, "sim_getTransactionReceipt", {"transaction_hash": tx_hash})["result"]
+    receipt = _rpc(client, "sim_getTransactionReceipt", {"transaction_hash": tx_hash})[
+        "result"
+    ]
     assert receipt["status"] == "0x1"
     assert receipt["contractAddress"] is None
 
@@ -137,6 +162,7 @@ def test_block_number_increments(client):
 
 
 # -- Accounts --
+
 
 def test_fund_and_balance(client):
     addr = "0x" + "ab" * 20
@@ -152,10 +178,13 @@ def test_fund_and_balance(client):
     assert _rpc(client, "sim_getBalance", {"account_address": addr})["result"] == 5000
 
     # eth_getBalance returns hex
-    assert _rpc(client, "eth_getBalance", {"account_address": addr})["result"] == hex(5000)
+    assert _rpc(client, "eth_getBalance", {"account_address": addr})["result"] == hex(
+        5000
+    )
 
 
 # -- Schema --
+
 
 def test_contract_schema(client):
     addr, _ = _deploy(client)
@@ -169,10 +198,16 @@ def test_contract_schema(client):
 
 # -- Error cases --
 
+
 def test_call_nonexistent_contract(client):
-    data = _rpc(client, "sim_call", {
-        "to": "0x" + "00" * 20, "method": "foo",
-    })
+    data = _rpc(
+        client,
+        "sim_call",
+        {
+            "to": "0x" + "00" * 20,
+            "method": "foo",
+        },
+    )
     assert "error" in data
 
 
@@ -188,6 +223,7 @@ def test_deploy_missing_file(client):
 
 
 # -- Batch --
+
 
 def test_batch_request(client):
     batch = [

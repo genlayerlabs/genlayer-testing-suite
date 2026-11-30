@@ -431,8 +431,7 @@ def test_current_network_and_chain_type(pytester):
 
     pytester.makefile(
         ".config.yaml",
-        **{
-            "gltest": """
+        **{"gltest": """
 networks:
   default: my_testnet
   my_testnet:
@@ -441,8 +440,7 @@ networks:
     accounts:
       - "0x1111111111111111111111111111111111111111111111111111111111111111"
     chain_type: "testnet_bradbury"
-"""
-        },
+"""},
     )
 
     result = pytester.runpytest("-v")

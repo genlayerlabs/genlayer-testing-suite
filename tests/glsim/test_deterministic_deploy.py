@@ -20,7 +20,9 @@ def _rpc(client: TestClient, method: str, params=None, req_id: int = 1):
 
 
 def test_deterministic_in_contract_deploy_uses_returned_address():
-    app = create_app(num_validators=1, llm_provider=None, use_browser=False, verbose=True)
+    app = create_app(
+        num_validators=1, llm_provider=None, use_browser=False, verbose=True
+    )
 
     with TestClient(app) as client:
         deploy_response = _rpc(

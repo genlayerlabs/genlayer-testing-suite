@@ -58,11 +58,13 @@ def load_contract_class(
 
     # 1. Setup WASI mock FIRST (before genlayer is imported)
     from . import wasi_mock
+
     wasi_mock.set_vm(vm)
-    sys.modules['_genlayer_wasi'] = wasi_mock
+    sys.modules["_genlayer_wasi"] = wasi_mock
 
     # 2. Setup SDK paths (this adds genlayer to sys.path)
     from .sdk_loader import setup_sdk_paths
+
     setup_sdk_paths(contract_path, sdk_version)
 
     # 3. Inject message context into fd 0 BEFORE importing contract
@@ -133,19 +135,21 @@ def _patch_get_type_hints_for_pep695() -> None:
     This patch injects ``__type_params__`` into localns so the TypeVars
     can be found.
     """
-    if getattr(typing, '_pep695_patched', False):
+    if getattr(typing, "_pep695_patched", False):
         return
 
     _original = typing.get_type_hints
 
     def _patched(obj, globalns=None, localns=None, include_extras=False):  # type: ignore[override]
-        if isinstance(obj, type) and hasattr(obj, '__type_params__'):
+        if isinstance(obj, type) and hasattr(obj, "__type_params__"):
             extra = {tp.__name__: tp for tp in obj.__type_params__}
             if localns is None:
                 localns = extra
             else:
                 localns = {**extra, **localns}
-        return _original(obj, globalns=globalns, localns=localns, include_extras=include_extras)
+        return _original(
+            obj, globalns=globalns, localns=localns, include_extras=include_extras
+        )
 
     typing.get_type_hints = _patched  # type: ignore[assignment]
     typing._pep695_patched = True  # type: ignore[attr-defined]
@@ -164,11 +168,12 @@ def _patch_run_nondet_for_direct_mode() -> None:
     except ImportError:
         return
 
-    if getattr(gl_vm, '_direct_mode_patched', False):
+    if getattr(gl_vm, "_direct_mode_patched", False):
         return
 
     def _direct_run_nondet(leader_fn, validator_fn, /, **kwargs):
         from . import wasi_mock
+
         vm = wasi_mock.get_vm()
         if vm._check_pickling:
             _validate_pickling(leader_fn, "leader_fn")
@@ -183,6 +188,7 @@ def _patch_run_nondet_for_direct_mode() -> None:
 
     def _direct_run_nondet_default(leader_fn, validator_fn, /, **kwargs):
         from . import wasi_mock
+
         vm = wasi_mock.get_vm()
         if vm._check_pickling:
             _validate_pickling(leader_fn, "leader_fn")
@@ -230,7 +236,7 @@ def _mock_embeddings_for_direct_mode() -> None:
     except ImportError:
         return
 
-    if getattr(gle, '_direct_mode_patched', False):
+    if getattr(gle, "_direct_mode_patched", False):
         return
 
     import numpy as np
@@ -245,6 +251,7 @@ def _mock_embeddings_for_direct_mode() -> None:
             if norm > 0:
                 arr = arr / norm
             return arr
+
         return _embed
 
     gle.SentenceTransformer = _mock_sentence_transformer
@@ -254,8 +261,10 @@ def _mock_embeddings_for_direct_mode() -> None:
 def _validate_pickling(fn: Any, label: str) -> None:
     """Try pickling a function via cloudpickle, warn on failure."""
     import warnings
+
     try:
         import cloudpickle
+
         cloudpickle.dumps(fn)
     except Exception as e:
         warnings.warn(
@@ -291,18 +300,18 @@ def _inject_message_to_fd0(vm: "VMContext") -> None:
 
     # Build message dict
     message_data = {
-        'contract_address': contract_addr,
-        'sender_address': sender_addr,
-        'origin_address': origin_addr,
-        'stack': [],
-        'value': vm._value,
-        'datetime': vm._datetime,
-        'is_init': False,
-        'chain_id': vm._chain_id,
-        'create2': vm.get_create2_raw(),
-        'entry_kind': 0,
-        'entry_data': b'',
-        'entry_stage_data': None,
+        "contract_address": contract_addr,
+        "sender_address": sender_addr,
+        "origin_address": origin_addr,
+        "stack": [],
+        "value": vm._value,
+        "datetime": vm._datetime,
+        "is_init": False,
+        "chain_id": vm._chain_id,
+        "create2": vm.get_create2_raw(),
+        "entry_kind": 0,
+        "entry_data": b"",
+        "entry_stage_data": None,
     }
 
     # Encode the message
@@ -356,7 +365,7 @@ def _find_contract_class(module: Any) -> Optional[Type[Any]]:
     candidates = []
 
     for name in dir(module):
-        if name.startswith('_'):
+        if name.startswith("_"):
             continue
 
         obj = getattr(module, name)
@@ -369,19 +378,19 @@ def _find_contract_class(module: Any) -> Optional[Type[Any]]:
             continue
 
         # Highest priority: explicit __gl_contract__ marker
-        if getattr(obj, '__gl_contract__', False):
+        if getattr(obj, "__gl_contract__", False):
             return obj
 
         # Second priority: inherits from Contract
         for base in obj.__mro__:
-            if base.__name__ == 'Contract':
+            if base.__name__ == "Contract":
                 return obj
 
         # Third priority: has storage-like annotations
         # Collect as candidates but don't return immediately
-        if hasattr(obj, '__annotations__'):
+        if hasattr(obj, "__annotations__"):
             annotations = obj.__annotations__
-            storage_types = ('TreeMap', 'DynArray', 'Array', 'u256', 'Address')
+            storage_types = ("TreeMap", "DynArray", "Array", "u256", "Address")
             for ann in annotations.values():
                 ann_str = str(ann)
                 if any(st in ann_str for st in storage_types):
@@ -448,33 +457,39 @@ def _make_contract_proxy(instance: Any) -> Any:
 
     proxy_cls = _proxy_class_cache.get(contract_cls)
     if proxy_cls is None:
-        proxy_cls = type(contract_cls.__name__, (), {
-            '__slots__': ('_instance',),
-            '__module__': contract_cls.__module__,
-            '__qualname__': contract_cls.__qualname__,
-        })
+        proxy_cls = type(
+            contract_cls.__name__,
+            (),
+            {
+                "__slots__": ("_instance",),
+                "__module__": contract_cls.__module__,
+                "__qualname__": contract_cls.__qualname__,
+            },
+        )
 
         def _proxy_getattr(self: Any, name: str) -> Any:
-            inst = object.__getattribute__(self, '_instance')
+            inst = object.__getattribute__(self, "_instance")
             attr = getattr(inst, name)
-            if not name.startswith('_') and callable(attr):
+            if not name.startswith("_") and callable(attr):
+
                 @functools.wraps(attr)
                 def _wrapped(*args: Any, **kwargs: Any) -> Any:
                     kwargs = _drop_direct_transaction_kwargs(kwargs)
                     args, kwargs = _calldata_roundtrip_args(args, kwargs)
                     return attr(*args, **kwargs)
+
                 return _wrapped
             return attr
 
         def _proxy_setattr(self: Any, name: str, value: Any) -> None:
-            if name == '_instance':
+            if name == "_instance":
                 object.__setattr__(self, name, value)
             else:
-                setattr(object.__getattribute__(self, '_instance'), name, value)
+                setattr(object.__getattribute__(self, "_instance"), name, value)
 
         def _proxy_repr(self: Any) -> str:
-            inst = object.__getattribute__(self, '_instance')
-            return f'<CalldataProxy for {inst!r}>'
+            inst = object.__getattribute__(self, "_instance")
+            return f"<CalldataProxy for {inst!r}>"
 
         proxy_cls.__getattr__ = _proxy_getattr
         proxy_cls.__setattr__ = _proxy_setattr
@@ -482,7 +497,7 @@ def _make_contract_proxy(instance: Any) -> Any:
         _proxy_class_cache[contract_cls] = proxy_cls
 
     proxy = object.__new__(proxy_cls)
-    object.__setattr__(proxy, '_instance', instance)
+    object.__setattr__(proxy, "_instance", instance)
     return proxy
 
 
@@ -508,11 +523,11 @@ def _allocate_contract(
         instance = td.get(slot, 0)
 
         # Find and call the original __init__
-        init = getattr(td, 'cls', None)
+        init = getattr(td, "cls", None)
         if init is None:
-            init = getattr(contract_cls, '__init__', None)
+            init = getattr(contract_cls, "__init__", None)
         else:
-            init = getattr(init, '__init__', None)
+            init = getattr(init, "__init__", None)
         if init is not None:
             if hasattr(init, ORIGINAL_INIT_ATTR):
                 init = getattr(init, ORIGINAL_INIT_ATTR)
@@ -528,11 +543,11 @@ def _allocate_contract(
 
         Root.MANAGER = vm._storage
 
-        root_slot = vm._storage.get_store_slot(b'\x00' * 32)
+        root_slot = vm._storage.get_store_slot(b"\x00" * 32)
 
         instance = contract_cls.__new__(contract_cls)
 
-        if hasattr(instance, '_storage_slot'):
+        if hasattr(instance, "_storage_slot"):
             instance._storage_slot = root_slot.indirect(0)
             instance._off = 0
 

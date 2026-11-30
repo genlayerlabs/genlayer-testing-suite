@@ -39,7 +39,7 @@ def set_vm(vm: "VMContext") -> None:
 
 def get_vm() -> "VMContext":
     """Get the active VM context."""
-    vm = getattr(_local, 'vm', None)
+    vm = getattr(_local, "vm", None)
     if vm is None:
         raise RuntimeError("No VM context active. Call VMContext.activate() first.")
     return vm
@@ -47,7 +47,7 @@ def get_vm() -> "VMContext":
 
 def clear_vm() -> None:
     """Clear the VM context and clean up resources."""
-    if hasattr(_local, 'fd_buffers'):
+    if hasattr(_local, "fd_buffers"):
         for buf in _local.fd_buffers.values():
             buf.close()
         _local.fd_buffers.clear()
@@ -80,7 +80,9 @@ def get_self_balance() -> int:
     contract_addr = vm._contract_address
     if contract_addr is None:
         return 0
-    addr_bytes = bytes(contract_addr) if hasattr(contract_addr, '__bytes__') else contract_addr
+    addr_bytes = (
+        bytes(contract_addr) if hasattr(contract_addr, "__bytes__") else contract_addr
+    )
     return vm._balances.get(addr_bytes, 0)
 
 
@@ -102,7 +104,7 @@ def gl_call(data: bytes, /) -> int:
     Returns file descriptor for reading response, or 2^32-1 on failure.
     """
     vm = get_vm()
-    fd_buffers = getattr(_local, 'fd_buffers', {})
+    fd_buffers = getattr(_local, "fd_buffers", {})
 
     try:
         calldata = import_calldata()
@@ -113,7 +115,7 @@ def gl_call(data: bytes, /) -> int:
 
     # Enforce: cross-contract calls are forbidden inside nondet context
     # (eq_principle / run_nondet). GenVM raises SystemError: 6 (forbidden).
-    if getattr(vm, '_in_nondet', False) and isinstance(request, dict):
+    if getattr(vm, "_in_nondet", False) and isinstance(request, dict):
         for op in _CROSS_CONTRACT_OPS:
             if op in request:
                 raise RuntimeError(
@@ -142,7 +144,7 @@ def gl_call(data: bytes, /) -> int:
             vm._trace(f"gl_call encode error: {e}")
             return 2**32 - 1
 
-    fd_counter = getattr(_local, 'fd_counter', 100)
+    fd_counter = getattr(_local, "fd_counter", 100)
     fd = fd_counter
     _local.fd_counter = fd_counter + 1
 
@@ -195,7 +197,7 @@ def _handle_gl_call(vm: "VMContext", request: Any) -> Any:
         return _handle_llm_request(vm, prompt_data)
 
     # Cross-contract calls: delegate to hook if installed (glsim mode)
-    hook = getattr(vm, '_gl_call_hook', None)
+    hook = getattr(vm, "_gl_call_hook", None)
     if hook is not None:
         result = hook(vm, request)
         if result is not None:
@@ -224,14 +226,18 @@ def _handle_web_request(vm: "VMContext", data: Any) -> Any:
         body = mock_data.get("body", "")
         if isinstance(body, str):
             body = body.encode("utf-8")
-        return {"ok": {"response": {
-            "status": mock_data.get("status", 200),
-            "headers": {},
-            "body": body,
-        }}}
+        return {
+            "ok": {
+                "response": {
+                    "status": mock_data.get("status", 200),
+                    "headers": {},
+                    "body": body,
+                }
+            }
+        }
 
     # Strict mock mode: fail fast on unmocked requests (no live fallthrough)
-    strict = getattr(vm, '_strict_mock_mode', False)
+    strict = getattr(vm, "_strict_mock_mode", False)
     if strict:
         registered = [f"{r.get('method', 'GET')} {p.pattern}" for p, r in vm._web_mocks]
         raise MockNotFoundError(
@@ -240,15 +246,14 @@ def _handle_web_request(vm: "VMContext", data: Any) -> Any:
         )
 
     # Live handler fallback (glsim mode)
-    live_handler = getattr(vm, '_live_web_handler', None)
+    live_handler = getattr(vm, "_live_web_handler", None)
     if live_handler is not None:
         result = live_handler(data)
         return result
 
     registered = [f"{r.get('method', 'GET')} {p.pattern}" for p, r in vm._web_mocks]
     raise MockNotFoundError(
-        f"No web mock for {method} {url}\n"
-        f"  Registered: {registered or '(none)'}"
+        f"No web mock for {method} {url}\n" f"  Registered: {registered or '(none)'}"
     )
 
 
@@ -273,7 +278,7 @@ def _handle_web_render(vm: "VMContext", data: Any) -> Any:
         return {"ok": {"text": body}}
 
     # Strict mock mode: fail fast on unmocked requests
-    strict = getattr(vm, '_strict_mock_mode', False)
+    strict = getattr(vm, "_strict_mock_mode", False)
     if strict:
         registered = [f"GET {p.pattern}" for p, r in vm._web_mocks]
         raise MockNotFoundError(
@@ -282,7 +287,7 @@ def _handle_web_render(vm: "VMContext", data: Any) -> Any:
         )
 
     # Live handler fallback — do a GET, return body as text
-    live_handler = getattr(vm, '_live_web_handler', None)
+    live_handler = getattr(vm, "_live_web_handler", None)
     if live_handler is not None:
         resp = live_handler({"url": url, "method": "GET", "headers": {}, "body": None})
         resp_data = resp.get("ok", {}).get("response", {})
@@ -295,8 +300,7 @@ def _handle_web_render(vm: "VMContext", data: Any) -> Any:
 
     registered = [f"GET {p.pattern}" for p, r in vm._web_mocks]
     raise MockNotFoundError(
-        f"No web mock for WebRender {url}\n"
-        f"  Registered: {registered or '(none)'}"
+        f"No web mock for WebRender {url}\n" f"  Registered: {registered or '(none)'}"
     )
 
 
@@ -320,7 +324,7 @@ def _handle_llm_request(vm: "VMContext", data: Any) -> Any:
         return {"ok": response}
 
     # Strict mock mode: fail fast on unmocked requests
-    strict = getattr(vm, '_strict_mock_mode', False)
+    strict = getattr(vm, "_strict_mock_mode", False)
     if strict:
         registered = [p.pattern for p, _ in vm._llm_mocks]
         raise MockNotFoundError(
@@ -329,7 +333,7 @@ def _handle_llm_request(vm: "VMContext", data: Any) -> Any:
         )
 
     # Live handler fallback (glsim mode)
-    live_handler = getattr(vm, '_live_llm_handler', None)
+    live_handler = getattr(vm, "_live_llm_handler", None)
     if live_handler is not None:
         return live_handler(data)
 
@@ -340,7 +344,7 @@ def _handle_llm_request(vm: "VMContext", data: Any) -> Any:
     )
 
 
-_DIRECT_MARKER = b'__GLSIM_DIRECT__'
+_DIRECT_MARKER = b"__GLSIM_DIRECT__"
 
 
 def _handle_run_nondet(vm: "VMContext", data: Any) -> Any:
@@ -350,6 +354,7 @@ def _handle_run_nondet(vm: "VMContext", data: Any) -> Any:
     the leader function, returning its result.
     """
     import cloudpickle
+
     calldata = import_calldata()
 
     data_leader = data.get("data_leader")
@@ -357,8 +362,8 @@ def _handle_run_nondet(vm: "VMContext", data: Any) -> Any:
         raise ValueError("RunNondet missing data_leader")
 
     # Check for cloudpickle bypass marker (set by engine._install_cloudpickle_bypass)
-    if data_leader[:len(_DIRECT_MARKER)] == _DIRECT_MARKER:
-        key = struct.unpack('!Q', data_leader[len(_DIRECT_MARKER):])[0]
+    if data_leader[: len(_DIRECT_MARKER)] == _DIRECT_MARKER:
+        key = struct.unpack("!Q", data_leader[len(_DIRECT_MARKER) :])[0]
         leader_fn = cloudpickle._glsim_direct_registry.pop(key)
     else:
         leader_fn = cloudpickle.loads(data_leader)
@@ -372,14 +377,14 @@ def _handle_run_nondet(vm: "VMContext", data: Any) -> Any:
     except Exception as e:
         # Wrap error in UserError format (code 1 + message)
         error_msg = str(e)
-        return bytes([1]) + error_msg.encode('utf-8')
+        return bytes([1]) + error_msg.encode("utf-8")
     finally:
         vm._in_nondet = False
 
 
 def patched_fdopen(fd_arg: int, mode: str = "r", *args, **kwargs):
     """Patched os.fdopen that intercepts mock file descriptors."""
-    fd_buffers = getattr(_local, 'fd_buffers', {})
+    fd_buffers = getattr(_local, "fd_buffers", {})
 
     if fd_arg in fd_buffers:
         buf = fd_buffers.pop(fd_arg)
@@ -399,6 +404,7 @@ class ContractRollback(Exception):
 
 class MockNotFoundError(Exception):
     """Raised when no mock is found for a nondet operation."""
+
     pass
 
 

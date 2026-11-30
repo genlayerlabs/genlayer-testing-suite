@@ -6,7 +6,6 @@ import tomllib
 import pytest
 import yaml
 
-
 MODULE_PATH = Path(__file__).parents[1] / "support" / "scripts" / "release_version.py"
 SPEC = importlib.util.spec_from_file_location("release_version", MODULE_PATH)
 assert SPEC is not None and SPEC.loader is not None
@@ -149,9 +148,17 @@ def test_runs_verdict_reports_a_run_that_is_still_in_progress():
 
 
 def test_release_version_cli_checks_that_a_version_moves_forward(capsys):
-    assert release_version.main(["release_version.py", "assert-newer", "0.19.1", "0.19.0"]) == 0
+    assert (
+        release_version.main(["release_version.py", "assert-newer", "0.19.1", "0.19.0"])
+        == 0
+    )
     assert capsys.readouterr().out.strip() == "0.19.1"
-    assert release_version.main(["release_version.py", "assert-newer", "0.19.1-rc.1", "0.19.1"]) == 2
+    assert (
+        release_version.main(
+            ["release_version.py", "assert-newer", "0.19.1-rc.1", "0.19.1"]
+        )
+        == 2
+    )
     assert "not newer than 0.19.1" in capsys.readouterr().err
 
 

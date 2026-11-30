@@ -16,7 +16,6 @@ from genlayer_py.consensus.consensus_main.decoder import (  # type: ignore[impor
 )
 from genlayer_py.abi import calldata  # type: ignore[import-untyped]
 
-
 # addTransaction(address,address,uint256,uint256,bytes) selector
 ADD_TX_SELECTOR_V5 = keccak(
     text="addTransaction(address,address,uint256,uint256,bytes)"
@@ -57,9 +56,9 @@ ADD_TX_ARGUMENT_TYPES_WITH_FEES = (
 )
 
 # NewTransaction(bytes32,address,address) event topic
-NEW_TRANSACTION_TOPIC = "0x" + keccak(
-    text="NewTransaction(bytes32,address,address)"
-).hex()
+NEW_TRANSACTION_TOPIC = (
+    "0x" + keccak(text="NewTransaction(bytes32,address,address)").hex()
+)
 
 # Consensus main contract address (matches localnet chain config)
 CONSENSUS_CONTRACT_ADDR = "0xb7278A61aa25c888815aFC32Ad3cC52fF24fE575"
