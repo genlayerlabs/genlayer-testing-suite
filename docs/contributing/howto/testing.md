@@ -53,9 +53,10 @@ uv run --project ../.. gltest tests/
 uv run --project ../.. gltest tests/ --network studionet
 ```
 
-It needs a reachable network: `localnet` by default, a local Studio or glsim at `http://127.0.0.1:4000/api`. `testnet_*`
-networks sign with `ACCOUNT_PRIVATE_KEY_1` .. `ACCOUNT_PRIVATE_KEY_3`, read from the environment or
-`tests/examples/.env`, see `.env.sample`. `.env` is git-ignored; never commit keys
+It needs a reachable network: `localnet` by default, a local Studio or glsim at `http://127.0.0.1:4000/api`. The config
+resolves every `${VAR}` on load, so `ACCOUNT_PRIVATE_KEY_1` .. `ACCOUNT_PRIVATE_KEY_3` must be set on any network, from
+the environment or `tests/examples/.env`, see `.env.sample`; only `testnet_bradbury` signs with them, and it is the only
+testnet the example config defines. `.env` is git-ignored; never commit keys
 
 ## Networks and Paths
 

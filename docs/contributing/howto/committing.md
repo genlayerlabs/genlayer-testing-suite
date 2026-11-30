@@ -16,7 +16,7 @@ BREAKING CHANGE: <what breaks and how to migrate>
 1. **Type** — from the table below, lowercase
 2. **Scope** — optional; the component, such as `direct`, `glsim`, `config`, `release`
 3. **`!`** — marks a breaking change, as does a `BREAKING CHANGE:` footer
-4. **Subject** — imperative, lowercase, no trailing period, ≲70 characters
+4. **Subject** — imperative, lowercase, no trailing period, ≲72 characters; the hook rejects over 120
 5. **Gitmoji** — optional, 1 to 3 trailing [gitmoji](https://gitmoji.dev) glyphs for the precise intent, such as `✨` or
    `🐛`
 6. **Body** — why, not what; the diff already says what

@@ -1,8 +1,8 @@
 # Releasing
 
 Every release commit is made on `vX.Y-dev` by `support/scripts/release.sh`. It bumps `pyproject.toml`,
-`glsim/__init__.py` and `uv.lock`, updates `CHANGELOG.md` and commits `chore(release): <version>`. The tag push runs `publish.yml`,
-which publishes to PyPI and creates the GitHub Release. Why it works this way:
+`glsim/__init__.py` and `uv.lock`, updates `CHANGELOG.md` and commits `chore(release): <version>`. The tag push runs
+`publish.yml`, which publishes to PyPI and creates the GitHub Release. Why it works this way:
 [release-trains.md](../../explanation/release-trains.md)
 
 Every command takes `--dry-run`, which runs its checks and changes nothing. Options go before or after the version

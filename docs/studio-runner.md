@@ -113,8 +113,8 @@ environment: .env  # File containing private keys and secrets
 | `localnet` | Auto-generated | Local Docker deployment (chain 61127) |
 | `studio_devnet` | Auto-generated | Hosted release preview (chain 61997) |
 | `studionet` | Auto-generated | Stable GenLayer Studio cloud (chain 61999) |
-| `testnet_bradbury` | Must be configured | Public testnet, Bradbury Phase 3 |
-| `testnet_clarke` | Must be configured | Public testnet, Clarke |
+| `testnet_bradbury` | Must be configured | Public testnet, Bradbury Phase 3 (chain 4221) |
+| `testnet_clarke` | Must be configured | Public testnet, Clarke (chain 4221) |
 
 **Network configuration fields:**
 

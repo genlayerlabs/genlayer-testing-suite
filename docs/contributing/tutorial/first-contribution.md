@@ -9,6 +9,7 @@ git clone https://github.com/genlayerlabs/genlayer-testing-suite.git
 cd genlayer-testing-suite
 uv lock --check
 uv sync --extra sim
+uv run pre-commit install
 uv run gltest tests/gltest_cli/ tests/gltest/ tests/glsim/
 ```
 
