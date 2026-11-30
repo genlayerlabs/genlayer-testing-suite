@@ -5,18 +5,18 @@ This repo follows the GenLayer release-train model.
 ## Current Train
 
 - Current stable branch: `v0.30`
-- Active integration branch: `v0.30-dev` (patch releases of `v0.30`)
-- Next integration branch: `v0.31-dev` (next stable target `v0.31`; feature PRs
-  for new work target this branch)
+- Active integration branch: `v0.31-dev` (next stable target `v0.31`; new work
+  targets this branch)
+- Patch integration branch: `v0.30-dev` (patch releases of `v0.30`)
 - `main`: default/static branch alias for the branch named in
-  `support/ci/ACTIVE_DEV_BRANCH` (currently `v0.30-dev`)
+  `support/ci/ACTIVE_DEV_BRANCH` (currently `v0.31-dev`)
 
 Two integration branches are open at the same time. `support/ci/ACTIVE_DEV_BRANCH`
 names only the branch that `main` is forwarded from and that PRs opened against
 `main` are retargeted to. It does not decide where a PR belongs: the PR's target
-is the train its change ships in. The file is the same on both branches and is
-switched to `v0.31-dev` (together with the `genlayer-e2e` matrix, see `main`
-below) only when `v0.30-dev` is retired.
+is the train its change ships in. The file is the same on both branches and
+moves to the next line together with the `genlayer-e2e` matrix (see `main`
+below).
 
 ## Stable Branches
 
