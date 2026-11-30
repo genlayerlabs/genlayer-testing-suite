@@ -5,7 +5,7 @@ description: Cut a release or release candidate of genlayer-testing-suite. Bumps
 
 # Release skill — genlayer-testing-suite
 
-This repo follows a branch-per-release-line model. There is no auto-bump on push. Every release commit is made on the `*-dev` branch of its line with `scripts/release.sh`. An RC is tagged there; a final is promoted to the stable branch by fast-forward and tagged on the stable head.
+This repo follows a branch-per-release-line model. There is no auto-bump on push. Every release commit is made on the `*-dev` branch of its line with `support/scripts/release.sh`. An RC is tagged there; a final is promoted to the stable branch by fast-forward and tagged on the stable head.
 
 ## When to use this skill
 
@@ -23,7 +23,7 @@ If they ask "publish to PyPI directly" — refuse and point at this flow. The re
 - Tags live within those branches: `v0.30.1`, `v0.30.2`, ... on the stable branch; `v0.30.1-rc.1` on the dev branch.
 - The stable branch has a ruleset that rejects any commit without a green `E2E Tests` check. A release commit therefore can't be created on the stable branch: it is created on dev, tested there, and the stable branch is fast-forwarded to it.
 - The promotion PR `vX.Y-dev` → `vX.Y` is where `E2E Tests` runs. Only `--promote` lands it: it pushes the fast-forward and GitHub closes the PR as merged. It is never merged with the merge button, GitHub auto-merge, the E2E app's merge train (`/merge`, `/merge-train` or its merge action) or the Legatus self-merge loop: a merge or squash commit is a commit `E2E Tests` did not run on, and a squash also breaks ancestry between the two branches.
-- **Semver-zero rule**: this package is still on a 0.x line, so the MINOR component is the breaking-change boundary. `0.29 → 0.30` IS a major bump. `scripts/release.sh` refuses minor and major bumps without `--allow-major` while we're on 0.x.
+- **Semver-zero rule**: this package is still on a 0.x line, so the MINOR component is the breaking-change boundary. `0.29 → 0.30` IS a major bump. `support/scripts/release.sh` refuses minor and major bumps without `--allow-major` while we're on 0.x.
 - A major (= minor on 0.x) bump means cutting a new branch pair (`v0.31-dev` / `v0.31`) — not tagging on top of the current one.
 - `CHANGELOG.md` is updated in the release commit by python-semantic-release; an explicit requested version must match the version computed from release history and conventional commits.
 - `publish.yml` verifies that the tag is the current head of its owning branch (dev for RCs, stable for finals), publishes to PyPI, and marks RC GitHub Releases as prereleases.
@@ -39,9 +39,9 @@ If they ask "publish to PyPI directly" — refuse and point at this flow. The re
    If the working tree isn't clean, stop and surface what's there.
 3. **Dry run, then release.**
    ```bash
-   scripts/release.sh --dry-run 0.30.1-rc.1
-   scripts/release.sh 0.30.1-rc.1
-   scripts/release.sh minor --allow-major        # first RC of a new 0.x line, on v0.31-dev: 0.31.0-rc.1
+   support/scripts/release.sh --dry-run 0.30.1-rc.1
+   support/scripts/release.sh 0.30.1-rc.1
+   support/scripts/release.sh minor --allow-major        # first RC of a new 0.x line, on v0.31-dev: 0.31.0-rc.1
    ```
    The real command commits `chore(release): X.Y.Z-rc.N`, tags it, and pushes both to the dev branch.
 
@@ -63,12 +63,12 @@ If they ask "publish to PyPI directly" — refuse and point at this flow. The re
 
 3. **Create the release commit on dev (no tag).**
    ```bash
-   scripts/release.sh --dry-run 0.30.1
-   scripts/release.sh 0.30.1
+   support/scripts/release.sh --dry-run 0.30.1
+   support/scripts/release.sh 0.30.1
    ```
    This bumps `pyproject.toml` and `glsim/__init__.py`, updates `CHANGELOG.md`, commits `chore(release): 0.30.1` and pushes it to `v0.30-dev`. The script needs a green `Tests` run on the commit it starts from and refuses if `v0.30` is not an ancestor of `v0.30-dev`.
 
-   If only `chore:`/`ci:`/`docs:` commits landed, history produces no bump and an explicit version is refused. Force the level instead: `scripts/release.sh --final patch`.
+   If only `chore:`/`ci:`/`docs:` commits landed, history produces no bump and an explicit version is refused. Force the level instead: `support/scripts/release.sh --final patch`.
 
 4. **Hold merges into `v0.30-dev`.** From the push in step 3 until step 6 is done, nothing else merges into `v0.30-dev`. A commit that lands after the release commit means the head of dev is no longer the tested release commit: `--promote` refuses, and the release commit has to be reverted and cut again with a new full E2E run. Tell the team, and check that no open PR into `v0.30-dev` has auto-merge enabled or is about to be merged by the Legatus loop.
 
@@ -80,8 +80,8 @@ If they ask "publish to PyPI directly" — refuse and point at this flow. The re
 
 6. **Promote.**
    ```bash
-   scripts/release.sh --promote --dry-run 0.30.1
-   scripts/release.sh --promote 0.30.1
+   support/scripts/release.sh --promote --dry-run 0.30.1
+   support/scripts/release.sh --promote 0.30.1
    ```
    Run it from a checkout that has this version of the script: the dev branch, or the stable branch once it has been promoted with it. It verifies that the head of `v0.30-dev` is the release commit of that version, that `v0.30` is an ancestor of it, and that `Tests` and `E2E Tests` are green on it. Then it runs `git push origin <sha>:refs/heads/v0.30` (a plain fast-forward) and pushes the annotated tag `v0.30.1` on the same commit. Options are accepted before or after the version.
 

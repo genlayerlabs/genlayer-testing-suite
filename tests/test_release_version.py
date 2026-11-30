@@ -7,7 +7,7 @@ import pytest
 import yaml
 
 
-MODULE_PATH = Path(__file__).parents[1] / "scripts" / "release_version.py"
+MODULE_PATH = Path(__file__).parents[1] / "support" / "scripts" / "release_version.py"
 SPEC = importlib.util.spec_from_file_location("release_version", MODULE_PATH)
 assert SPEC is not None and SPEC.loader is not None
 release_version = importlib.util.module_from_spec(SPEC)

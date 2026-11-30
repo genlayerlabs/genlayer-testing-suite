@@ -25,7 +25,7 @@ minor line is treated as the release line, for example `v0.30` or `v0.31`.
 
 A stable branch is protected by a ruleset that rejects any commit without a
 green cross-repo `E2E Tests` check, and it only moves through
-`scripts/release.sh --promote`, which fast-forwards it to a release commit that
+`support/scripts/release.sh --promote`, which fast-forwards it to a release commit that
 was made and tested on its integration branch.
 
 PRs do not target a stable branch directly. A commit that lands there first is
@@ -55,7 +55,7 @@ line before it. Two things have to be true before its first final:
 - The previous line's first final (`.0`, for example `v0.30.0`) is in its
   history; its later patches are not required. The release tool derives the
   next version from the newest final tag it can reach: without it, it still
-  computes a version of the previous line, and `scripts/release.sh` refuses the
+  computes a version of the previous line, and `support/scripts/release.sh` refuses the
   first final. A line cut after that final already has it. A line cut before it
   records it once, without taking its tree, before the line's first RC:
 
@@ -76,7 +76,7 @@ line before it. Two things have to be true before its first final:
 - The stable branch `vX.Y` exists (see "Stable Branches").
 
 The first release candidate of the line is forced with a keyword:
-`scripts/release.sh minor --allow-major` gives `X.Y.0-rc.1`. After it, ask for
+`support/scripts/release.sh minor --allow-major` gives `X.Y.0-rc.1`. After it, ask for
 the version itself (`X.Y.0-rc.2`, then `X.Y.0`). A keyword counts from the last
 release candidate and would skip a version, which the script refuses.
 
@@ -94,7 +94,7 @@ cross-repo `E2E Tests`. Because the stable branch rejects any commit without
 that check, the final version bump is made on the integration branch before
 promotion, never on the stable branch after it:
 
-1. `scripts/release.sh X.Y.Z` on `vX.Y-dev` pushes the release commit
+1. `support/scripts/release.sh X.Y.Z` on `vX.Y-dev` pushes the release commit
    (version files, `CHANGELOG.md`) to the integration branch, without a tag. It is now the head
    of the promotion PR. The script refuses if the stable branch is not an
    ancestor of the integration branch.
@@ -102,7 +102,7 @@ promotion, never on the stable branch after it:
    after the release commit forces a new release commit and a new E2E run.
 3. `Tests` and `E2E Tests` run on the release commit (comment
    `/run-e2e all` on the promotion PR).
-4. `scripts/release.sh --promote X.Y.Z` fast-forwards `vX.Y` to that exact
+4. `support/scripts/release.sh --promote X.Y.Z` fast-forwards `vX.Y` to that exact
    commit with a plain push and pushes the annotated tag `vX.Y.Z` on it. The
    tag push triggers the publish workflow.
 
@@ -127,7 +127,7 @@ branch has moved on in the meantime. Do not revert anything in that case: the
 stable branch already holds the release.
 
 A release candidate may be cut earlier from the integration branch with
-`scripts/release.sh X.Y.Z-rc.N`; RC tags use `vX.Y.Z-rc.N`, sit on the
+`support/scripts/release.sh X.Y.Z-rc.N`; RC tags use `vX.Y.Z-rc.N`, sit on the
 integration branch, publish as PyPI prereleases, and never substitute for the
 promotion PR's final release gate.
 

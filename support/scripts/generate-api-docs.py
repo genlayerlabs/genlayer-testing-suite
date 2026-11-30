@@ -6,7 +6,7 @@ import os
 import re
 import sys
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
 
 
 def clean_readme(content):
@@ -82,11 +82,11 @@ def generate_class_doc(cls, method_names, prefix=""):
 
 
 def main():
-    output_dir = os.path.join(os.path.dirname(__file__), "..", "docs", "api-references")
+    output_dir = os.path.join(os.path.dirname(__file__), "..", "..", "docs", "api-references")
     os.makedirs(output_dir, exist_ok=True)
 
     # === index.md (copy README as overview page) ===
-    readme_path = os.path.join(os.path.dirname(__file__), "..", "README.md")
+    readme_path = os.path.join(os.path.dirname(__file__), "..", "..", "README.md")
     readme_content = clean_readme(open(readme_path).read())
     with open(os.path.join(output_dir, "index.md"), "w") as f:
         f.write(readme_content)
