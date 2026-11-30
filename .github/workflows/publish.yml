@@ -2,7 +2,7 @@ name: Publish Package to PyPI
 
 # Tag-driven publish. Releases are cut by a human (or Claude via the
 # release skill) with support/scripts/release.sh. The release commit (pyproject.toml,
-# glsim/__init__.py, CHANGELOG.md) is always made on the vX.Y-dev branch:
+# glsim/__init__.py, uv.lock, CHANGELOG.md) is always made on the vX.Y-dev branch:
 # an RC is tagged there, a final is tagged by `release.sh --promote`
 # after the stable branch was fast-forwarded to that commit. This
 # workflow fires on the tag push, runs tests, checks that the tag
