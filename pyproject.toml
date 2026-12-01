@@ -52,6 +52,7 @@ glsim = "glsim.__main__:main"
 [dependency-groups]
 dev = [
     "pre-commit==4.7.0",
+    "pyright[nodejs]==1.1.414",
 ]
 
 [tool.ruff.lint]
@@ -62,3 +63,10 @@ ignore = [
     # StrEnum changes str() and format() of public enums
     "UP042",
 ]
+
+[tool.pyright]
+include = ["gltest", "gltest_cli", "glsim", "tests", "support"]
+# GenVM contracts import the `genlayer` runtime, which is not installable here
+exclude = ["tests/examples/contracts", "tests/gltest/artifact/contracts", "tests/glsim/*_contract.py"]
+venvPath = "."
+venv = ".venv"
