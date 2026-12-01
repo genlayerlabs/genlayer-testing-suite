@@ -77,6 +77,11 @@ class PathConfig:
             raise ValueError("contracts must be a string or Path")
         if self.artifacts is not None and not isinstance(self.artifacts, (str, Path)):
             raise ValueError("artifacts must be a string or Path")
+        # Callers read these as Path, so strings are converted
+        if self.contracts is not None:
+            self.contracts = Path(self.contracts)
+        if self.artifacts is not None:
+            self.artifacts = Path(self.artifacts)
 
 
 @dataclass
