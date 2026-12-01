@@ -5,7 +5,7 @@ class MultiFileContract(gl.contract.Contract):
     other_addr: gl.Address
 
     def __init__(self):
-        with open("/contract/other.py", "rt") as f:
+        with open("/contract/other.py") as f:
             text = f.read()
         self.other_addr = gl.contract.deploy(
             code=text.encode("utf-8"),

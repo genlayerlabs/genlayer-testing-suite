@@ -2,7 +2,6 @@
 # { "Depends": "py-genlayer:latest" }
 
 import genlayer as gl
-import json
 
 
 class DisagreeContract(gl.contract.Contract):

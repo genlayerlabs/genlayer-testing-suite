@@ -17,26 +17,28 @@ import sys
 import tempfile
 import threading
 import zipfile
+from collections.abc import Callable
+from contextlib import AbstractContextManager
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import Any
 
-from gltest.direct.vm import VMContext, InmemManager
 from gltest.direct.loader import (
-    deploy_contract,
-    load_contract_class,
-    create_address,
     _allocate_contract,
     _patch_run_nondet_for_direct_mode,
+    create_address,
+    deploy_contract,
+    load_contract_class,
 )
 from gltest.direct.sdk_compat import (
     import_address,
     import_calldata,
     sync_message_context,
 )
+from gltest.direct.vm import InmemManager, VMContext
 
+from .genvm_stubs import install_genvm_stubs
 from .state import StateStore
 from .tx_decoder import decode_calldata_bytes, encode_calldata_result
-from .genvm_stubs import install_genvm_stubs, uninstall_genvm_stubs
 
 _real_open = builtins.open
 
@@ -47,39 +49,46 @@ class SimEngine:
     def __init__(
         self,
         state: StateStore,
-        web_handler: Optional[Callable] = None,
-        llm_handler: Optional[Callable] = None,
+        web_handler: Callable | None = None,
+        llm_handler: Callable | None = None,
+        num_validators: int = 1,
+        max_rotations: int = 3,
     ):
         self.state = state
+        self.num_validators = num_validators
+        self.max_rotations = max_rotations
+        # Mocks installed via sim_installMocks, reapplied after each clear
+        self._persistent_llm_mocks: dict[str, Any] = {}
+        self._persistent_web_mocks: dict[str, Any] = {}
         self.vm = VMContext()
         self.vm.sender = create_address("default_deployer")
         # Keep contract-visible chain id aligned with RPC chain id.
         self.vm._chain_id = state.chain_id
         self._activated = False
-        self._activation_ctx = None
+        self._activation_ctx: AbstractContextManager[Any] | None = None
         self._web_handler = web_handler
         self._llm_handler = llm_handler
         # Map contract address -> instance
-        self._instances: Dict[str, Any] = {}
+        self._instances: dict[str, Any] = {}
         # Map contract address -> class (for schema extraction)
-        self._classes: Dict[str, type] = {}
+        self._classes: dict[str, type] = {}
         # Cache: resolved path -> contract class (avoid SDK re-import errors)
-        self._class_cache: Dict[str, type] = {}
+        self._class_cache: dict[str, type] = {}
         # Cache: code content hash -> contract class (matches deploy ↔ schema)
-        self._code_hash_cache: Dict[str, type] = {}
+        self._code_hash_cache: dict[str, type] = {}
         # Per-contract isolated storage
-        self._storages: Dict[str, InmemManager] = {}
+        self._storages: dict[str, InmemManager] = {}
         # PostMessage queue (fire-and-forget calls executed after current call)
-        self._post_queue: List[Dict] = []
+        self._post_queue: list[dict] = []
         self._call_depth: int = 0
         self._draining: bool = False
         # Cross-contract activity captured during a top-level call.
         # Used to expose Studio-like triggered transaction graphs.
-        self._captured_triggered_ops: List[Dict[str, Any]] = []
+        self._captured_triggered_ops: list[dict[str, Any]] = []
         # Virtual filesystem: /contract/ → extracted temp dir (for ZIP packages)
-        self._vfs_contract_dir: Optional[str] = None
+        self._vfs_contract_dir: str | None = None
         # Snapshots
-        self._snapshots: Dict[int, Dict] = {}
+        self._snapshots: dict[int, dict] = {}
         self._snapshot_counter: int = 0
         # Serialise engine operations so background consensus doesn't
         # collide with concurrent gen_call reads.
@@ -89,8 +98,9 @@ class SimEngine:
         """Activate the VM context (call once at startup)."""
         if self._activated:
             return
-        self._activation_ctx = self.vm.activate()
-        self._activation_ctx.__enter__()
+        activation_ctx = self.vm.activate()
+        activation_ctx.__enter__()
+        self._activation_ctx = activation_ctx
         self._activated = True
         install_genvm_stubs()
         self._install_cloudpickle_bypass()
@@ -99,7 +109,7 @@ class SimEngine:
 
     def deactivate(self) -> None:
         """Deactivate the VM context (call at shutdown)."""
-        if not self._activated:
+        if self._activation_ctx is None:
             return
         self._activation_ctx.__exit__(None, None, None)
         self._activated = False
@@ -170,8 +180,8 @@ class SimEngine:
         code_path: str,
         args: list | None = None,
         kwargs: dict | None = None,
-        sender: Optional[str] = None,
-    ) -> Tuple[str, Any]:
+        sender: str | None = None,
+    ) -> tuple[str, Any]:
         """Deploy a contract, return (address, instance)."""
         args = args or []
         kwargs = kwargs or {}
@@ -264,7 +274,7 @@ class SimEngine:
         method_name: str,
         args: list | None = None,
         kwargs: dict | None = None,
-        sender: Optional[str] = None,
+        sender: str | None = None,
     ) -> Any:
         """Call a method on a deployed contract."""
         args = args or []
@@ -338,7 +348,7 @@ class SimEngine:
         finally:
             self._draining = False
 
-    def get_schema(self, contract_address: str) -> Optional[Dict]:
+    def get_schema(self, contract_address: str) -> dict | None:
         """Get the ABI/schema for a deployed contract."""
         contract = self.state.get_contract(contract_address)
         if contract and contract.schema:
@@ -350,7 +360,7 @@ class SimEngine:
 
         return None
 
-    def _extract_schema(self, cls: type) -> Dict:
+    def _extract_schema(self, cls: type) -> dict:
         """Extract a JSON schema from a contract class."""
         methods = []
         for name in dir(cls):
@@ -395,8 +405,8 @@ class SimEngine:
         self,
         code_bytes: bytes,
         calldata_bytes: bytes,
-        sender: Optional[str] = None,
-    ) -> Tuple[str, Any]:
+        sender: str | None = None,
+    ) -> tuple[str, Any]:
         """Deploy a contract from raw Python source bytes (as sent by SDK).
 
         Handles both single-file (.py) and multi-file (ZIP package) contracts.
@@ -443,13 +453,10 @@ class SimEngine:
                     entry = p
                     break
             return str(entry)
-        else:
-            # Single .py file
-            tmp_path = str(
-                Path(tempfile.gettempdir()) / f"glsim_contract_{code_hash}.py"
-            )
-            Path(tmp_path).write_bytes(code_bytes)
-            return tmp_path
+        # Single .py file
+        tmp_path = str(Path(tempfile.gettempdir()) / f"glsim_contract_{code_hash}.py")
+        Path(tmp_path).write_bytes(code_bytes)
+        return tmp_path
 
     def _install_vfs_open_patch(self) -> None:
         """Patch builtins.open to redirect /contract/ reads to extracted temp dir."""
@@ -469,8 +476,8 @@ class SimEngine:
         self,
         contract_address: str,
         calldata_bytes: bytes,
-        sender: Optional[str] = None,
-    ) -> Tuple[Any, bytes]:
+        sender: str | None = None,
+    ) -> tuple[Any, bytes]:
         """Call a contract method using raw calldata bytes.
 
         Returns (result, result_encoded_bytes).
@@ -491,11 +498,11 @@ class SimEngine:
         """Clear captured cross-contract ops for a new top-level transaction."""
         self._captured_triggered_ops.clear()
 
-    def get_triggered_ops(self) -> List[Dict[str, Any]]:
+    def get_triggered_ops(self) -> list[dict[str, Any]]:
         """Return a copy of captured cross-contract ops from the latest call."""
         return list(self._captured_triggered_ops)
 
-    def get_sdk_schema(self, contract_address: str) -> Optional[Dict]:
+    def get_sdk_schema(self, contract_address: str) -> dict | None:
         """Get schema in SDK-compatible ContractSchema format."""
         contract = self.state.get_contract(contract_address)
         if contract is not None:
@@ -511,7 +518,7 @@ class SimEngine:
             return None
         return self._extract_sdk_schema(cls)
 
-    def get_sdk_schema_for_code(self, code: bytes) -> Dict:
+    def get_sdk_schema_for_code(self, code: bytes) -> dict:
         """Extract schema from source code without deploying."""
         code_hash = hashlib.sha256(code).hexdigest()[:16]
 
@@ -545,7 +552,7 @@ class SimEngine:
         self._code_hash_cache[code_hash] = cls
         return self._extract_sdk_schema(cls)
 
-    def _extract_sdk_schema(self, cls: type) -> Dict:
+    def _extract_sdk_schema(self, cls: type) -> dict:
         """Extract schema in SDK ContractSchema format.
 
         Format: {
@@ -637,7 +644,7 @@ class SimEngine:
         if mod is None:
             return
         if hasattr(mod, "__known_contract__"):
-            setattr(mod, "__known_contract__", None)
+            mod.__dict__["__known_contract__"] = None
 
     def _install_live_handlers(self) -> None:
         """Install live web/LLM handlers on the VM context."""
@@ -679,7 +686,10 @@ class SimEngine:
         settlement-chain factory in ``gl.message.create2``; older SDKs
         (``salt_nonce=``) used ``create2_address(deployer, salt, chain_id)``.
         """
-        from genlayer._internal import create2_address
+        # The GenLayer SDK is downloaded and put on sys.path at runtime
+        from genlayer._internal import (  # pyright: ignore[reportMissingImports]
+            create2_address,
+        )
 
         Address = import_address()
         parent_addr = Address(parent)
@@ -690,16 +700,21 @@ class SimEngine:
             )
         return create2_address(parent_addr, salt_nonce, vm._chain_id)
 
-    def _handle_external_call(self, vm: Any, data: Dict) -> Optional[bytes]:
+    def _handle_external_call(self, vm: Any, data: dict) -> bytes | None:
         """Answer EVM view calls glsim can simulate.
 
         Only the settlement-chain factory's ``predictGhostAddress(uint256,address)``
         is supported, which ``gl.contract.Salted.resolve()`` uses to predict
         salted deploy addresses. Returns the raw ABI-encoded result.
         """
-        from genlayer.types.keccak import Keccak256
+        # The GenLayer SDK is downloaded and put on sys.path at runtime
+        from genlayer.types.keccak import (  # pyright: ignore[reportMissingImports]
+            Keccak256,
+        )
 
         address = data.get("address")
+        if address is None:
+            return None
         address_bytes = getattr(address, "as_bytes", address)
         payload = bytes(data.get("calldata", b""))
         selector = Keccak256(b"predictGhostAddress(uint256,address)").digest()[:4]
@@ -714,7 +729,7 @@ class SimEngine:
         predicted = self._salted_address(vm, sender, salt_nonce)
         return bytes(12) + predicted.as_bytes
 
-    def _handle_deploy_in_contract(self, vm: Any, data: Dict) -> bytes:
+    def _handle_deploy_in_contract(self, vm: Any, data: dict) -> bytes:
         """Handle gl.contract.deploy() from within a running contract."""
         calldata = import_calldata()
         Address = import_address()
@@ -822,13 +837,13 @@ class SimEngine:
 
         return calldata.encode(Address(child_addr_bytes))
 
-    def _handle_call_in_contract(self, vm: Any, data: Dict) -> bytes:
+    def _handle_call_in_contract(self, vm: Any, data: dict) -> bytes:
         """Handle gl.contract.get_at().view().method() from within a running contract."""
         calldata = import_calldata()
         Address = import_address()
         self._ensure_direct_mode_runtime_patches()
 
-        address = data.get("address")
+        address: Any = data.get("address")
         calldata_obj = data.get("calldata", {})
         method_name = calldata_obj.get("method")
         args = calldata_obj.get("args", [])
@@ -885,11 +900,11 @@ class SimEngine:
             vm._contract_address = parent_contract_address
             self._restore_message_context(saved_message)
 
-    def _handle_post_in_contract(self, vm: Any, data: Dict) -> Dict:
+    def _handle_post_in_contract(self, vm: Any, data: dict) -> dict:
         """Handle gl.contract.get_at().emit().method() — enqueue for after current call."""
         Address = import_address()
 
-        address = data.get("address")
+        address: Any = data.get("address")
         calldata_obj = data.get("calldata", {})
         method_name = calldata_obj.get("", calldata_obj.get("method"))
         args = calldata_obj.get("args", [])
@@ -931,7 +946,7 @@ class SimEngine:
     @staticmethod
     def _swap_message_context(
         vm: Any, sender: Any, contract_address: Any
-    ) -> Optional[Dict]:
+    ) -> dict | None:
         """Swap genlayer.message for cross-contract calls. Returns saved state."""
         message = sys.modules.get("genlayer.message")
         if message is None:
@@ -985,7 +1000,7 @@ class SimEngine:
             pass
 
     @staticmethod
-    def _restore_message_context(saved: Optional[Dict]) -> None:
+    def _restore_message_context(saved: dict | None) -> None:
         """Restore genlayer.message after cross-contract call."""
         if saved is None:
             return
@@ -1003,7 +1018,8 @@ class SimEngine:
         marker that wasi_mock._handle_run_nondet() can look up.
         """
         try:
-            import cloudpickle
+            # Optional: present only when the runtime provides it
+            import cloudpickle  # pyright: ignore[reportMissingImports]
         except ImportError:
             return
         if hasattr(cloudpickle, "_glsim_direct_registry"):

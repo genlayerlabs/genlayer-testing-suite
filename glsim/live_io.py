@@ -6,9 +6,11 @@ contracts in simulator mode.
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import os
-from typing import Any, Callable, Dict, Optional
+from collections.abc import Callable
+from typing import Any
 from urllib.parse import urlsplit, urlunsplit
 
 
@@ -34,14 +36,9 @@ def create_web_handler(use_browser: bool = True) -> Callable:
         A callable that takes web_data dict and returns wasi-format response.
     """
     # Lazy-init state shared across calls
-    state: Dict[str, Any] = {"browser": None, "context": None, "httpx_client": None}
+    state: dict[str, Any] = {"browser": None, "context": None, "httpx_client": None}
 
-    _has_playwright = True
-    if use_browser:
-        try:
-            import playwright.sync_api  # noqa: F401
-        except ImportError:
-            _has_playwright = False
+    _has_playwright = use_browser and importlib.util.find_spec("playwright") is not None
 
     def _get_httpx():
         if state["httpx_client"] is None:
@@ -52,7 +49,10 @@ def create_web_handler(use_browser: bool = True) -> Callable:
 
     def _get_browser():
         if state["browser"] is None:
-            from playwright.sync_api import sync_playwright
+            # Optional dependency, checked by _has_playwright
+            from playwright.sync_api import (  # pyright: ignore[reportMissingImports]
+                sync_playwright,
+            )
 
             pw = sync_playwright().start()
             state["_pw"] = pw
@@ -60,7 +60,7 @@ def create_web_handler(use_browser: bool = True) -> Callable:
             state["context"] = state["browser"].new_context()
         return state["context"]
 
-    def _browser_fetch(url: str) -> Dict:
+    def _browser_fetch(url: str) -> dict:
         url = _normalize_local_runtime_url(url)
         ctx = _get_browser()
         page = ctx.new_page()
@@ -76,7 +76,7 @@ def create_web_handler(use_browser: bool = True) -> Callable:
         finally:
             page.close()
 
-    def _httpx_fetch(url: str, method: str, headers: dict, body: bytes | None) -> Dict:
+    def _httpx_fetch(url: str, method: str, headers: dict, body: bytes | None) -> dict:
         url = _normalize_local_runtime_url(url)
         client = _get_httpx()
         resp = client.request(method, url, headers=headers, content=body)
@@ -86,7 +86,7 @@ def create_web_handler(use_browser: bool = True) -> Callable:
             "body": resp.content,
         }
 
-    def handler(data: Any) -> Dict:
+    def handler(data: Any) -> dict:
         url = data.get("url", "")
         method = data.get("method", "GET")
         headers = data.get("headers", {})
@@ -108,7 +108,7 @@ def create_web_handler(use_browser: bool = True) -> Callable:
                     "response": {
                         "status": 502,
                         "headers": {},
-                        "body": f"live_io web error: {exc}".encode("utf-8"),
+                        "body": f"live_io web error: {exc}".encode(),
                     }
                 }
             }
@@ -132,7 +132,7 @@ def create_llm_handler(provider_config: str | None = None) -> Callable:
     model = parts[1] if len(parts) > 1 else "gpt-4o-mini"
 
     # Lazy-init httpx client
-    state: Dict[str, Any] = {"client": None}
+    state: dict[str, Any] = {"client": None}
 
     def _get_client():
         if state["client"] is None:
@@ -141,13 +141,13 @@ def create_llm_handler(provider_config: str | None = None) -> Callable:
             state["client"] = httpx.Client(timeout=120)
         return state["client"]
 
-    def _call_openai(prompt: str, response_format: Optional[str] = None) -> Any:
+    def _call_openai(prompt: str, response_format: str | None = None) -> Any:
         api_key = os.environ.get("OPENAI_API_KEY")
         if not api_key:
             raise RuntimeError("OPENAI_API_KEY not set")
 
         client = _get_client()
-        payload: Dict[str, Any] = {
+        payload: dict[str, Any] = {
             "model": model,
             "messages": [{"role": "user", "content": prompt}],
         }
@@ -173,13 +173,13 @@ def create_llm_handler(provider_config: str | None = None) -> Callable:
                 pass
         return text
 
-    def _call_anthropic(prompt: str, response_format: Optional[str] = None) -> Any:
+    def _call_anthropic(prompt: str, response_format: str | None = None) -> Any:
         api_key = os.environ.get("ANTHROPIC_API_KEY")
         if not api_key:
             raise RuntimeError("ANTHROPIC_API_KEY not set")
 
         client = _get_client()
-        payload: Dict[str, Any] = {
+        payload: dict[str, Any] = {
             "model": model,
             "max_tokens": 4096,
             "messages": [{"role": "user", "content": prompt}],
@@ -210,7 +210,7 @@ def create_llm_handler(provider_config: str | None = None) -> Callable:
         "anthropic": _call_anthropic,
     }
 
-    def handler(data: Any) -> Dict:
+    def handler(data: Any) -> dict:
         prompt = data.get("prompt", "")
         config_data = data.get("config", {}) or {}
         response_format = config_data.get("response_format")

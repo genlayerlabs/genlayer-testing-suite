@@ -1,3 +1,5 @@
+from pathlib import Path
+
 from genlayer_py.chains import (
     localnet,
     studio_devnet,
@@ -7,7 +9,6 @@ from genlayer_py.chains import (
 )
 from genlayer_py.chains.localnet import SIMULATOR_JSON_RPC_URL
 from genlayer_py.types import GenLayerChain
-from pathlib import Path
 
 GLTEST_CONFIG_FILE = "gltest.config.yaml"
 DEFAULT_NETWORK = "localnet"

@@ -1,9 +1,11 @@
-from genlayer_py.chains import localnet
-from genlayer_py import create_client
-from gltest.accounts import get_default_account
 from functools import lru_cache
-from gltest_cli.config.general import get_general_config
+
+from genlayer_py import create_client
+from genlayer_py.chains import localnet
+
+from gltest.accounts import get_default_account
 from gltest.exceptions import GenLayerRPCError
+from gltest_cli.config.general import get_general_config
 
 
 def _keep_rpc_error_details(client):

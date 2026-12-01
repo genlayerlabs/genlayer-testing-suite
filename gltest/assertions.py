@@ -1,26 +1,22 @@
 import re
-from typing import Any, Optional
-from genlayer_py.types import GenLayerTransaction
+from collections.abc import Mapping
+from typing import Any
 
-try:
-    from genlayer_py.transactions import is_successful
-except ImportError:
-    is_successful = None
-
+from genlayer_py.transactions import is_successful
 
 ACCEPTED_STATUSES = {"ACCEPTED", "FINALIZED", "5", "7"}
 ACCEPTED_LIFECYCLE_OUTCOMES = {None, "accepted"}
 SUCCESS_RESULTS = {"FINISHED_WITH_RETURN", "1"}
 
 
-def _string_value(value: Any) -> Optional[str]:
+def _string_value(value: Any) -> str | None:
     if value is None:
         return None
     enum_value = getattr(value, "value", value)
     return str(enum_value)
 
 
-def _accepted_lifecycle(result: GenLayerTransaction) -> Optional[bool]:
+def _accepted_lifecycle(result: Mapping[str, Any]) -> bool | None:
     """Read the layered lifecycle, or None when the receipt has none."""
     lifecycle = result.get("lifecycle")
     if not isinstance(lifecycle, dict):
@@ -33,7 +29,7 @@ def _accepted_lifecycle(result: GenLayerTransaction) -> Optional[bool]:
     return False
 
 
-def _has_accepted_status(result: GenLayerTransaction) -> bool:
+def _has_accepted_status(result: Mapping[str, Any]) -> bool:
     accepted_lifecycle = _accepted_lifecycle(result)
     if accepted_lifecycle is not None:
         return accepted_lifecycle
@@ -42,7 +38,7 @@ def _has_accepted_status(result: GenLayerTransaction) -> bool:
     return status is not None and status.upper() in ACCEPTED_STATUSES
 
 
-def _leader_receipt(result: GenLayerTransaction) -> Optional[dict]:
+def _leader_receipt(result: Mapping[str, Any]) -> dict | None:
     consensus_data = result.get("consensus_data")
     if not isinstance(consensus_data, dict):
         return None
@@ -56,15 +52,14 @@ def _leader_receipt(result: GenLayerTransaction) -> Optional[dict]:
     return leader_receipt[0]
 
 
-def _has_successful_execution(result: GenLayerTransaction) -> bool:
+def _has_successful_execution(result: Mapping[str, Any]) -> bool:
     if not _has_accepted_status(result):
         return False
-    if is_successful is not None:
-        try:
-            if is_successful(result):
-                return True
-        except Exception:
-            pass
+    try:
+        if is_successful(result):
+            return True
+    except Exception:
+        pass
     execution_result = _string_value(
         result.get("tx_execution_result_name", result.get("tx_execution_result"))
     )
@@ -78,9 +73,9 @@ def _has_successful_execution(result: GenLayerTransaction) -> bool:
 
 
 def tx_execution_succeeded(
-    result: GenLayerTransaction,
-    match_std_out: Optional[str] = None,
-    match_std_err: Optional[str] = None,
+    result: Mapping[str, Any],
+    match_std_out: str | None = None,
+    match_std_err: str | None = None,
 ) -> bool:
     if not _has_successful_execution(result):
         return False
@@ -113,8 +108,8 @@ def tx_execution_succeeded(
 
 
 def tx_execution_failed(
-    result: GenLayerTransaction,
-    match_std_out: Optional[str] = None,
-    match_std_err: Optional[str] = None,
+    result: Mapping[str, Any],
+    match_std_out: str | None = None,
+    match_std_err: str | None = None,
 ) -> bool:
     return not tx_execution_succeeded(result, match_std_out, match_std_err)

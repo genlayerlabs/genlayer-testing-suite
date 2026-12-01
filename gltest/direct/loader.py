@@ -10,13 +10,14 @@ Handles:
 
 from __future__ import annotations
 
+import functools
+import hashlib
+import importlib.util
 import sys
 import typing
-import hashlib
-import functools
-import importlib.util
+from collections.abc import Callable, Mapping
 from pathlib import Path
-from typing import Any, Optional, Type, TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from .vm import VMContext
@@ -43,9 +44,9 @@ _DIRECT_IGNORED_TX_KWARGS = {
 
 def load_contract_class(
     contract_path: Path,
-    vm: "VMContext",
-    sdk_version: Optional[str] = None,
-) -> Type[Any]:
+    vm: VMContext,
+    sdk_version: str | None = None,
+) -> type[Any]:
     """
     Load a contract class from file.
 
@@ -87,9 +88,9 @@ def load_contract_class(
 
 def deploy_contract(
     contract_path: Path,
-    vm: "VMContext",
+    vm: VMContext,
     *args: Any,
-    sdk_version: Optional[str] = None,
+    sdk_version: str | None = None,
     **kwargs: Any,
 ) -> Any:
     """Deploy a contract and return an instance."""
@@ -124,6 +125,9 @@ def _drop_direct_transaction_kwargs(kwargs: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+_pep695_patched = False
+
+
 def _patch_get_type_hints_for_pep695() -> None:
     """Patch typing.get_type_hints to handle PEP 695 scoped TypeVars.
 
@@ -135,24 +139,27 @@ def _patch_get_type_hints_for_pep695() -> None:
     This patch injects ``__type_params__`` into localns so the TypeVars
     can be found.
     """
-    if getattr(typing, "_pep695_patched", False):
+    global _pep695_patched
+    if _pep695_patched:
         return
 
     _original = typing.get_type_hints
 
-    def _patched(obj, globalns=None, localns=None, include_extras=False):  # type: ignore[override]
+    def _patched(
+        obj: Any,
+        globalns: dict[str, Any] | None = None,
+        localns: Mapping[str, Any] | None = None,
+        include_extras: bool = False,
+    ) -> dict[str, Any]:
         if isinstance(obj, type) and hasattr(obj, "__type_params__"):
             extra = {tp.__name__: tp for tp in obj.__type_params__}
-            if localns is None:
-                localns = extra
-            else:
-                localns = {**extra, **localns}
+            localns = extra if localns is None else {**extra, **localns}
         return _original(
             obj, globalns=globalns, localns=localns, include_extras=include_extras
         )
 
-    typing.get_type_hints = _patched  # type: ignore[assignment]
-    typing._pep695_patched = True  # type: ignore[attr-defined]
+    typing.get_type_hints = _patched
+    _pep695_patched = True
 
 
 def _patch_run_nondet_for_direct_mode() -> None:
@@ -164,64 +171,59 @@ def _patch_run_nondet_for_direct_mode() -> None:
     We bypass pickling by calling leader_fn() directly.
     """
     try:
-        import genlayer.vm as gl_vm
+        # SDK is downloaded at runtime
+        import genlayer.vm as gl_vm  # pyright: ignore[reportMissingImports]
     except ImportError:
         return
 
     if getattr(gl_vm, "_direct_mode_patched", False):
         return
 
-    def _direct_run_nondet(leader_fn, validator_fn, /, **kwargs):
-        from . import wasi_mock
-
-        vm = wasi_mock.get_vm()
-        if vm._check_pickling:
-            _validate_pickling(leader_fn, "leader_fn")
-            _validate_pickling(validator_fn, "validator_fn")
-        vm._in_nondet = True
-        try:
-            result = leader_fn()
-        finally:
-            vm._in_nondet = False
-        vm._captured_validators.append((result, leader_fn, validator_fn))
-        return result
-
-    def _direct_run_nondet_default(leader_fn, validator_fn, /, **kwargs):
-        from . import wasi_mock
-
-        vm = wasi_mock.get_vm()
-        if vm._check_pickling:
-            _validate_pickling(leader_fn, "leader_fn")
-            _validate_pickling(validator_fn, "validator_fn")
-        vm._in_nondet = True
-        try:
-            result = leader_fn()
-        finally:
-            vm._in_nondet = False
-        vm._captured_validators.append((result, leader_fn, validator_fn))
-        return result
-
-    # The SDK uses @_lazy_api which attaches .lazy to the eager function.
-    # .lazy must return a Lazy[T] wrapper instead of the raw value.
-    Lazy = import_lazy()
-
-    def _lazy_run_nondet(leader_fn, validator_fn, /, **kwargs):
-        return Lazy(lambda: _direct_run_nondet(leader_fn, validator_fn, **kwargs))
-
-    def _lazy_run_nondet_default(leader_fn, validator_fn, /, **kwargs):
-        return Lazy(
-            lambda: _direct_run_nondet_default(leader_fn, validator_fn, **kwargs)
-        )
-
-    _direct_run_nondet.lazy = _lazy_run_nondet
-    _direct_run_nondet_default.lazy = _lazy_run_nondet_default
-
-    gl_vm.run_nondet = _direct_run_nondet
-    gl_vm.run_nondet_default = _direct_run_nondet_default
+    run_nondet = _DirectRunNondet(import_lazy())
+    gl_vm.run_nondet = run_nondet
+    gl_vm.run_nondet_default = run_nondet
     gl_vm._direct_mode_patched = True
 
     # Also mock embeddings (ONNX model not available in direct mode)
     _mock_embeddings_for_direct_mode()
+
+
+class _DirectRunNondet:
+    """Runs the leader in-process and captures the validator for run_validator()."""
+
+    def __init__(self, lazy_cls: Any) -> None:
+        self._lazy_cls = lazy_cls
+
+    def __call__(
+        self,
+        leader_fn: Callable[[], Any],
+        validator_fn: Callable[[Any], bool],
+        /,
+        **kwargs: Any,
+    ) -> Any:
+        from . import wasi_mock
+
+        vm = wasi_mock.get_vm()
+        if vm._check_pickling:
+            _validate_pickling(leader_fn, "leader_fn")
+            _validate_pickling(validator_fn, "validator_fn")
+        vm._in_nondet = True
+        try:
+            result = leader_fn()
+        finally:
+            vm._in_nondet = False
+        vm._captured_validators.append((result, leader_fn, validator_fn))
+        return result
+
+    # The SDK's @_lazy_api exposes `.lazy`, which returns a Lazy[T] wrapper
+    def lazy(
+        self,
+        leader_fn: Callable[[], Any],
+        validator_fn: Callable[[Any], bool],
+        /,
+        **kwargs: Any,
+    ) -> Any:
+        return self._lazy_cls(lambda: self(leader_fn, validator_fn, **kwargs))
 
 
 def _mock_embeddings_for_direct_mode() -> None:
@@ -232,7 +234,8 @@ def _mock_embeddings_for_direct_mode() -> None:
     deterministic 384-dim vectors from text hashes instead.
     """
     try:
-        import genlayer_embeddings as gle
+        # SDK is downloaded at runtime
+        import genlayer_embeddings as gle  # pyright: ignore[reportMissingImports]
     except ImportError:
         return
 
@@ -263,8 +266,17 @@ def _validate_pickling(fn: Any, label: str) -> None:
     import warnings
 
     try:
-        import cloudpickle
+        # Shipped as a GenVM runner library, put on sys.path at runtime
+        import cloudpickle  # pyright: ignore[reportMissingImports]
+    except ImportError:
+        warnings.warn(
+            f"cannot check that {label} is picklable: cloudpickle is not available",
+            RuntimeWarning,
+            stacklevel=3,
+        )
+        return
 
+    try:
         cloudpickle.dumps(fn)
     except Exception as e:
         warnings.warn(
@@ -274,7 +286,7 @@ def _validate_pickling(fn: Any, label: str) -> None:
         )
 
 
-def _inject_message_to_fd0(vm: "VMContext") -> None:
+def _inject_message_to_fd0(vm: VMContext) -> None:
     """Inject message context by replacing stdin (fd 0) with encoded message."""
     import os
     import tempfile
@@ -323,9 +335,9 @@ def _inject_message_to_fd0(vm: "VMContext") -> None:
         os.write(fd, encoded)
         os.lseek(fd, 0, os.SEEK_SET)  # Reset to beginning
 
-        # Save original stdin fd
-        original_stdin = os.dup(0)
-        vm._original_stdin_fd = original_stdin
+        # A later deploy must not save the previous deploy's message as stdin
+        if vm._original_stdin_fd is None:
+            vm._original_stdin_fd = os.dup(0)
 
         # Replace stdin with our temp file
         os.dup2(fd, 0)
@@ -358,7 +370,7 @@ def _load_module(contract_path: Path) -> Any:
     return module
 
 
-def _find_contract_class(module: Any) -> Optional[Type[Any]]:
+def _find_contract_class(module: Any) -> type[Any] | None:
     """Find the contract class in a module."""
     import dataclasses
 
@@ -457,15 +469,6 @@ def _make_contract_proxy(instance: Any) -> Any:
 
     proxy_cls = _proxy_class_cache.get(contract_cls)
     if proxy_cls is None:
-        proxy_cls = type(
-            contract_cls.__name__,
-            (),
-            {
-                "__slots__": ("_instance",),
-                "__module__": contract_cls.__module__,
-                "__qualname__": contract_cls.__qualname__,
-            },
-        )
 
         def _proxy_getattr(self: Any, name: str) -> Any:
             inst = object.__getattribute__(self, "_instance")
@@ -491,9 +494,18 @@ def _make_contract_proxy(instance: Any) -> Any:
             inst = object.__getattribute__(self, "_instance")
             return f"<CalldataProxy for {inst!r}>"
 
-        proxy_cls.__getattr__ = _proxy_getattr
-        proxy_cls.__setattr__ = _proxy_setattr
-        proxy_cls.__repr__ = _proxy_repr
+        proxy_cls = type(
+            contract_cls.__name__,
+            (),
+            {
+                "__slots__": ("_instance",),
+                "__module__": contract_cls.__module__,
+                "__qualname__": contract_cls.__qualname__,
+                "__getattr__": _proxy_getattr,
+                "__setattr__": _proxy_setattr,
+                "__repr__": _proxy_repr,
+            },
+        )
         _proxy_class_cache[contract_cls] = proxy_cls
 
     proxy = object.__new__(proxy_cls)
@@ -502,63 +514,72 @@ def _make_contract_proxy(instance: Any) -> Any:
 
 
 def _allocate_contract(
-    contract_cls: Type[Any],
-    vm: "VMContext",
+    contract_cls: type[Any],
+    vm: VMContext,
     *args: Any,
     **kwargs: Any,
 ) -> Any:
     """Allocate and initialize a contract instance."""
+    # Only the SDK imports fall back: an ImportError from the contract's
+    # __init__ must propagate instead of running __init__ a second time.
     try:
-        from genlayer.storage import ROOT_SLOT_ID
-        from genlayer.storage._internal.generate import (
+        # SDK is downloaded at runtime
+        from genlayer.storage import (  # pyright: ignore[reportMissingImports]
+            ROOT_SLOT_ID,
+        )
+        from genlayer.storage._internal.generate import (  # pyright: ignore[reportMissingImports]
             ORIGINAL_INIT_ATTR,
             _BuilderCtx,
             _storage_build,
         )
-
-        td = _storage_build(_BuilderCtx.empty(), contract_cls)
-
-        # Use the VM's storage manager
-        slot = vm._storage.get_store_slot(ROOT_SLOT_ID)
-        instance = td.get(slot, 0)
-
-        # Find and call the original __init__
-        init = getattr(td, "cls", None)
-        if init is None:
-            init = getattr(contract_cls, "__init__", None)
-        else:
-            init = getattr(init, "__init__", None)
-        if init is not None:
-            if hasattr(init, ORIGINAL_INIT_ATTR):
-                init = getattr(init, ORIGINAL_INIT_ATTR)
-            init(instance, *args, **kwargs)
-
-        return instance
-
     except ImportError:
-        pass
+        return _allocate_contract_via_root(contract_cls, vm, *args, **kwargs)
 
+    td = _storage_build(_BuilderCtx.empty(), contract_cls)
+
+    # Use the VM's storage manager
+    slot = vm._storage.get_store_slot(ROOT_SLOT_ID)
+    instance = td.get(slot, 0)
+
+    # Find and call the original __init__
+    init = getattr(td, "cls", None)
+    if init is None:
+        init = getattr(contract_cls, "__init__", None)
+    else:
+        init = getattr(init, "__init__", None)
+    if init is not None:
+        if hasattr(init, ORIGINAL_INIT_ATTR):
+            init = getattr(init, ORIGINAL_INIT_ATTR)
+        init(instance, *args, **kwargs)
+
+    return instance
+
+
+def _allocate_contract_via_root(
+    contract_cls: type[object],
+    vm: VMContext,
+    *args: Any,
+    **kwargs: Any,
+) -> Any:
     try:
-        from genlayer.storage import Root
-
-        Root.MANAGER = vm._storage
-
-        root_slot = vm._storage.get_store_slot(b"\x00" * 32)
-
-        instance = contract_cls.__new__(contract_cls)
-
-        if hasattr(instance, "_storage_slot"):
-            instance._storage_slot = root_slot.indirect(0)
-            instance._off = 0
-
-        instance.__init__(*args, **kwargs)
-
-        return instance
-
+        # SDK is downloaded at runtime
+        from genlayer.storage import Root  # pyright: ignore[reportMissingImports]
     except ImportError:
-        pass
+        return contract_cls(*args, **kwargs)
 
-    return contract_cls(*args, **kwargs)
+    Root.MANAGER = vm._storage
+
+    root_slot = vm._storage.get_store_slot(b"\x00" * 32)
+
+    instance: Any = contract_cls.__new__(contract_cls)
+
+    if hasattr(instance, "_storage_slot"):
+        instance._storage_slot = root_slot.indirect(0)
+        instance._off = 0
+
+    instance.__init__(*args, **kwargs)
+
+    return instance
 
 
 def create_address(seed: str) -> Any:

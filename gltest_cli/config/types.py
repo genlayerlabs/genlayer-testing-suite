@@ -1,15 +1,16 @@
 from copy import deepcopy
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Dict, List, Optional
+
 from genlayer_py.types import GenLayerChain
-from gltest_cli.config.constants import PRECONFIGURED_NETWORKS
+
 from gltest_cli.config.constants import (
+    CHAINS,
+    DEFAULT_FEE_PROFILE_HEADROOM,
+    DEFAULT_LEADER_ONLY,
     DEFAULT_WAIT_INTERVAL,
     DEFAULT_WAIT_RETRIES,
-    DEFAULT_LEADER_ONLY,
-    DEFAULT_FEE_PROFILE_HEADROOM,
-    CHAINS,
+    PRECONFIGURED_NETWORKS,
     PRESET_CHAINS,
     STUDIO_CHAINS,
 )
@@ -17,28 +18,28 @@ from gltest_cli.config.constants import (
 
 @dataclass
 class PluginConfig:
-    contracts_dir: Optional[Path] = None
-    artifacts_dir: Optional[Path] = None
-    rpc_url: Optional[str] = None
-    default_wait_interval: Optional[int] = None
-    default_wait_retries: Optional[int] = None
-    network_name: Optional[str] = None
+    contracts_dir: Path | None = None
+    artifacts_dir: Path | None = None
+    rpc_url: str | None = None
+    default_wait_interval: int | None = None
+    default_wait_retries: int | None = None
+    network_name: str | None = None
     leader_only: bool = False
-    chain_type: Optional[str] = None
-    fee_profile_path: Optional[Path] = None
-    fee_profile_headroom: Optional[float] = None
+    chain_type: str | None = None
+    fee_profile_path: Path | None = None
+    fee_profile_headroom: float | None = None
 
 
 @dataclass
 class NetworkConfigData:
-    id: Optional[int] = None
-    url: Optional[str] = None
-    accounts: Optional[List[str]] = None
-    from_account: Optional[str] = None
+    id: int | None = None
+    url: str | None = None
+    accounts: list[str] | None = None
+    from_account: str | None = None
     leader_only: bool = False
-    default_wait_interval: Optional[int] = None
-    default_wait_retries: Optional[int] = None
-    chain_type: Optional[str] = None
+    default_wait_interval: int | None = None
+    default_wait_retries: int | None = None
+    chain_type: str | None = None
 
     def __post_init__(self):
         if self.id is not None and not isinstance(self.id, int):
@@ -68,22 +69,27 @@ class NetworkConfigData:
 
 @dataclass
 class PathConfig:
-    contracts: Optional[Path] = None
-    artifacts: Optional[Path] = None
+    contracts: Path | None = None
+    artifacts: Path | None = None
 
     def __post_init__(self):
         if self.contracts is not None and not isinstance(self.contracts, (str, Path)):
             raise ValueError("contracts must be a string or Path")
         if self.artifacts is not None and not isinstance(self.artifacts, (str, Path)):
             raise ValueError("artifacts must be a string or Path")
+        # Callers read these as Path, so strings are converted
+        if self.contracts is not None:
+            self.contracts = Path(self.contracts)
+        if self.artifacts is not None:
+            self.artifacts = Path(self.artifacts)
 
 
 @dataclass
 class UserConfig:
-    networks: Dict[str, NetworkConfigData] = field(default_factory=dict)
+    networks: dict[str, NetworkConfigData] = field(default_factory=dict)
     paths: PathConfig = field(default_factory=PathConfig)
-    environment: Optional[str] = None
-    default_network: Optional[str] = None
+    environment: str | None = None
+    default_network: str | None = None
 
     def __post_init__(self):
         if not isinstance(self.networks, dict):
@@ -114,12 +120,14 @@ class GeneralConfig:
     def get_contracts_dir(self) -> Path:
         if self.plugin_config.contracts_dir is not None:
             return self.plugin_config.contracts_dir
+        if self.user_config.paths.contracts is None:
+            raise ValueError("Contracts directory is not configured")
         return self.user_config.paths.contracts
 
     def set_contracts_dir(self, contracts_dir: Path):
         self.plugin_config.contracts_dir = contracts_dir
 
-    def get_artifacts_dir(self) -> Path:
+    def get_artifacts_dir(self) -> Path | None:
         if self.plugin_config.artifacts_dir is not None:
             return self.plugin_config.artifacts_dir
         return self.user_config.paths.artifacts
@@ -129,9 +137,11 @@ class GeneralConfig:
 
     def get_analysis_dir(self) -> Path:
         artifacts_dir = self.get_artifacts_dir()
+        if artifacts_dir is None:
+            raise ValueError("Artifacts directory is not configured")
         return artifacts_dir / "analysis"
 
-    def get_networks_keys(self) -> List[str]:
+    def get_networks_keys(self) -> list[str]:
         return list(self.user_config.networks.keys())
 
     def get_rpc_url(self) -> str:
@@ -142,17 +152,23 @@ class GeneralConfig:
             raise ValueError(
                 f"Unknown network: {network_name}, possible values: {self.get_networks_keys()}"
             )
-        return self.user_config.networks[network_name].url
+        url = self.user_config.networks[network_name].url
+        if url is None:
+            raise ValueError(f"Network {network_name} has no url")
+        return url
 
-    def get_default_account_key(self, network_name: Optional[str] = None) -> str:
-        if network_name is not None:
-            return self.user_config.networks[network_name].from_account
-        return self.user_config.networks[self.user_config.default_network].from_account
+    def _network_config(self, network_name: str | None) -> NetworkConfigData:
+        if network_name is None:
+            network_name = self.user_config.default_network
+        if network_name is None:
+            raise ValueError("No network selected and no default network configured")
+        return self.user_config.networks[network_name]
 
-    def get_accounts_keys(self, network_name: Optional[str] = None) -> List[str]:
-        if network_name is not None:
-            return self.user_config.networks[network_name].accounts
-        return self.user_config.networks[self.user_config.default_network].accounts
+    def get_default_account_key(self, network_name: str | None = None) -> str | None:
+        return self._network_config(network_name).from_account
+
+    def get_accounts_keys(self, network_name: str | None = None) -> list[str]:
+        return self._network_config(network_name).accounts or []
 
     def get_chain_type(self) -> str:
         # If chain_type is explicitly set via CLI, use it
@@ -182,7 +198,7 @@ class GeneralConfig:
                     f"Valid values: {', '.join(CHAINS)}"
                 )
 
-        if chain_type not in CHAINS:
+        if chain_type is None or chain_type not in CHAINS:
             raise ValueError(
                 f"Unknown chain type: {chain_type}. "
                 f"Valid values: {', '.join(CHAINS)}"
@@ -219,7 +235,7 @@ class GeneralConfig:
     def get_default_wait_interval(self) -> int:
         if self.plugin_config.default_wait_interval is not None:
             return self.plugin_config.default_wait_interval
-        network_name = self.get_network_name()
+        network_name = self._selected_network_name()
         if network_name in self.user_config.networks:
             network_config = self.user_config.networks[network_name]
             if network_config.default_wait_interval is not None:
@@ -229,28 +245,34 @@ class GeneralConfig:
     def get_default_wait_retries(self) -> int:
         if self.plugin_config.default_wait_retries is not None:
             return self.plugin_config.default_wait_retries
-        network_name = self.get_network_name()
+        network_name = self._selected_network_name()
         if network_name in self.user_config.networks:
             network_config = self.user_config.networks[network_name]
             if network_config.default_wait_retries is not None:
                 return network_config.default_wait_retries
         return DEFAULT_WAIT_RETRIES
 
-    def get_network_name(self) -> str:
+    def _selected_network_name(self) -> str | None:
         if self.plugin_config.network_name is not None:
             return self.plugin_config.network_name
         return self.user_config.default_network
 
+    def get_network_name(self) -> str:
+        network_name = self._selected_network_name()
+        if network_name is None:
+            raise ValueError("No network selected and no default network configured")
+        return network_name
+
     def get_leader_only(self) -> bool:
         if self.plugin_config.leader_only:
             return True
-        network_name = self.get_network_name()
+        network_name = self._selected_network_name()
         if network_name in self.user_config.networks:
             network_config = self.user_config.networks[network_name]
             return network_config.leader_only
         return DEFAULT_LEADER_ONLY
 
-    def get_fee_profile_path(self) -> Optional[Path]:
+    def get_fee_profile_path(self) -> Path | None:
         return self.plugin_config.fee_profile_path
 
     def get_fee_profile_headroom(self) -> float:

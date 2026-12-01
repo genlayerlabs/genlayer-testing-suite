@@ -2,8 +2,12 @@
 
 import io
 import json
+import sys
+import tarfile
 import urllib.error
 import zipfile
+from email.message import Message
+from typing import Any
 
 import pytest
 
@@ -57,14 +61,14 @@ class TestResolveVersion:
 
     def test_offline_without_cache_uses_current_fallback(self, monkeypatch):
         monkeypatch.delenv(sdk_loader.GENVM_VERSION_ENV, raising=False)
-        monkeypatch.setattr(sdk_loader, "list_cached_versions", lambda: [])
+        monkeypatch.setattr(sdk_loader, "list_cached_versions", list)
         monkeypatch.setattr(sdk_loader, "_query_latest_version", lambda: None)
 
         assert sdk_loader.resolve_version() == sdk_loader.FALLBACK_VERSION
 
     def test_falls_back_to_latest_when_no_cache(self, monkeypatch):
         monkeypatch.delenv(sdk_loader.GENVM_VERSION_ENV, raising=False)
-        monkeypatch.setattr(sdk_loader, "list_cached_versions", lambda: [])
+        monkeypatch.setattr(sdk_loader, "list_cached_versions", list)
         monkeypatch.setattr(sdk_loader, "_query_latest_version", lambda: "v0.9.9")
 
         assert sdk_loader.resolve_version() == "v0.9.9"
@@ -118,7 +122,7 @@ class TestQueryLatestVersionTokenSafety:
                 self.end_headers()
                 self.wfile.write(b"[]")
 
-            def log_message(self, *a):
+            def log_message(self, format: str, *args: Any) -> None:
                 pass
 
         target = HTTPServer(("127.0.0.1", 0), Target)
@@ -130,7 +134,7 @@ class TestQueryLatestVersionTokenSafety:
                 self.send_header("Location", f"http://127.0.0.1:{target.server_port}/x")
                 self.end_headers()
 
-            def log_message(self, *a):
+            def log_message(self, format: str, *args: Any) -> None:
                 pass
 
         origin = HTTPServer(("127.0.0.1", 0), Origin)
@@ -170,7 +174,7 @@ class TestQueryLatestVersionRejectedToken:
             calls.append(auth)
             if auth:
                 raise urllib.error.HTTPError(
-                    req.full_url, 401, "Bad credentials", {}, None
+                    req.full_url, 401, "Bad credentials", Message(), None
                 )
             return _FakeResponse(releases)
 
@@ -197,7 +201,9 @@ class TestQueryLatestVersionRejectedToken:
 
         def fake(req, *a, **k):
             calls.append(1)
-            raise urllib.error.HTTPError(req.full_url, 403, "rate limit", {}, None)
+            raise urllib.error.HTTPError(
+                req.full_url, 403, "rate limit", Message(), None
+            )
 
         monkeypatch.setattr("urllib.request.urlopen", fake)
         with pytest.raises(urllib.error.HTTPError):
@@ -324,7 +330,7 @@ class TestDownloadArtifacts:
 
     @staticmethod
     def _http_404(url):
-        return urllib.error.HTTPError(url, 404, "Not Found", {}, None)
+        return urllib.error.HTTPError(url, 404, "Not Found", Message(), None)
 
     def test_returns_cached_tarball_without_downloading(self, monkeypatch, tmp_path):
         monkeypatch.setattr(sdk_loader, "CACHE_DIR", tmp_path)
@@ -432,3 +438,66 @@ class TestExtractLocalRunner:
         assert not (
             cache / "extracted" / "local" / "py-genlayer" / "escape.py"
         ).exists()
+
+
+class TestSetupSdkPaths:
+    def test_loads_protobuf_from_embeddings_manifest(self, monkeypatch, tmp_path):
+        contract = tmp_path / "contract.py"
+        contract.write_text(
+            '# {"Depends": "py-lib-genlayer-embeddings:embedhash"}\n',
+            encoding="utf-8",
+        )
+        directories = {
+            runner_type: tmp_path / runner_type
+            for runner_type in (
+                sdk_loader.RUNNER_TYPE,
+                sdk_loader.STD_LIB_TYPE,
+                sdk_loader.EMBEDDINGS_TYPE,
+                sdk_loader.PROTOBUF_TYPE,
+            )
+        }
+        for path in directories.values():
+            path.mkdir()
+        manifests = {
+            directories[sdk_loader.RUNNER_TYPE]: {sdk_loader.STD_LIB_TYPE: "stdhash"},
+            directories[sdk_loader.EMBEDDINGS_TYPE]: {
+                sdk_loader.PROTOBUF_TYPE: "protohash"
+            },
+        }
+
+        def fake_extract(_tarball, runner_type, runner_hash=None, version=None):
+            return directories[runner_type]
+
+        monkeypatch.setenv("GENVM_PREBUILT_DIR", str(tmp_path / "prebuilt"))
+        monkeypatch.setattr(sdk_loader, "extract_runner", fake_extract)
+        monkeypatch.setattr(
+            sdk_loader, "parse_runner_manifest", lambda path: manifests.get(path, {})
+        )
+        monkeypatch.setattr(sys, "path", list(sys.path))
+
+        added = sdk_loader.setup_sdk_paths(contract)
+
+        assert directories[sdk_loader.PROTOBUF_TYPE] in added
+
+
+class TestExtractReleaseTree:
+    def test_replaces_an_incomplete_cached_extraction(self, monkeypatch, tmp_path):
+        monkeypatch.setattr(sdk_loader, "TREE_CACHE_DIR", tmp_path / "trees")
+        version = "v0.6.0"
+        stale_tree = tmp_path / "trees" / version
+        stale_tree.mkdir(parents=True)
+        (stale_tree / "partial-download").write_text("incomplete", encoding="utf-8")
+
+        tarball = tmp_path / "bundle.tar.xz"
+        payload = b"complete"
+        with tarfile.open(tarball, "w:xz") as archive:
+            info = tarfile.TarInfo("payload")
+            info.size = len(payload)
+            archive.addfile(info, io.BytesIO(payload))
+
+        tree = sdk_loader._extract_release_tree(tarball, version)
+
+        assert tree == stale_tree
+        assert (tree / ".extracted").is_file()
+        assert (tree / "payload").read_bytes() == payload
+        assert not (tree / "partial-download").exists()

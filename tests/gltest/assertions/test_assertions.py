@@ -1,4 +1,4 @@
-from gltest.assertions import tx_execution_succeeded, tx_execution_failed
+from gltest.assertions import tx_execution_failed, tx_execution_succeeded
 
 GENLAYER_SUCCESS_TRANSACTION = {
     "status": "ACCEPTED",

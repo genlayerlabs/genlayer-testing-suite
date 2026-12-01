@@ -5,18 +5,22 @@ This module contains classes and functions to collect and analyze statistics
 from contract method executions, simplifying the analyze_method implementation.
 """
 
-import time
-import json
 import hashlib
-from datetime import datetime, timezone
-from typing import List, Dict, Any, Optional
+import json
+import time
 from dataclasses import dataclass
+from datetime import UTC, datetime
+from typing import Any, cast
+
+from eth_typing import ChecksumAddress
+from genlayer_py.types import SimConfig
 
 from gltest.clients import get_gl_client
 from gltest.types import CalldataEncodable
-from .method_stats import StateGroup, FailedRun, MethodStatsDetailed, MethodStatsSummary
 from gltest_cli.config.general import get_general_config
 from gltest_cli.config.pytest_context import get_current_test_nodeid
+
+from .method_stats import FailedRun, MethodStatsDetailed, MethodStatsSummary, StateGroup
 from .utils import safe_filename
 
 
@@ -26,18 +30,18 @@ class SimulationConfig:
 
     provider: str
     model: str
-    config: Optional[Dict[str, Any]] = None
-    plugin: Optional[str] = None
-    plugin_config: Optional[Dict[str, Any]] = None
-    genvm_datetime: Optional[str] = None
+    config: dict[str, Any] | None = None
+    plugin: str | None = None
+    plugin_config: dict[str, Any] | None = None
+    genvm_datetime: str | None = None
 
 
 @dataclass
 class SimulationResults:
     """Results from simulation runs."""
 
-    sim_results: List[Dict[str, Any]]
-    failed_runs: List[FailedRun]
+    sim_results: list[dict[str, Any]]
+    failed_runs: list[FailedRun]
     server_errors: int
     execution_time: float
     timestamp: str
@@ -51,7 +55,7 @@ class StatsCollector:
         contract_address: str,
         method_name: str,
         account: Any,
-        args: Optional[List[CalldataEncodable]] = None,
+        args: list[CalldataEncodable] | None = None,
     ):
         self.contract_address = contract_address
         self.method_name = method_name
@@ -64,7 +68,7 @@ class StatsCollector:
     ) -> SimulationResults:
         """Execute multiple simulation runs and collect results."""
         start_time = time.time()
-        timestamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        timestamp = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
         sim_results = []
         failed_runs_list = []
@@ -102,14 +106,14 @@ class StatsCollector:
 
     def _execute_single_simulation(
         self, sim_config: SimulationConfig
-    ) -> Dict[str, Any]:
+    ) -> dict[str, Any]:
         """Execute a single simulation."""
-        config_dict = {}
+        config_dict: dict[str, Any] = {}
 
         if sim_config.genvm_datetime is not None:
             config_dict["genvm_datetime"] = sim_config.genvm_datetime
 
-        validator_info = {
+        validator_info: dict[str, Any] = {
             "provider": sim_config.provider,
             "model": sim_config.model,
         }
@@ -125,14 +129,14 @@ class StatsCollector:
         config_dict["validators"] = [validator_info]
 
         return self.client.simulate_write_contract(
-            address=self.contract_address,
+            address=cast(ChecksumAddress, self.contract_address),
             function_name=self.method_name,
             account=self.account,
             args=self.args,
-            sim_config=config_dict,
+            sim_config=cast(SimConfig, config_dict),
         )
 
-    def _create_failed_run(self, run_idx: int, sim_result: Dict[str, Any]) -> FailedRun:
+    def _create_failed_run(self, run_idx: int, sim_result: dict[str, Any]) -> FailedRun:
         """Create a FailedRun object from a failed simulation result."""
         return FailedRun(
             run=run_idx,
@@ -195,7 +199,7 @@ class StatsCollector:
             model=sim_config.model,
         )
 
-    def _analyze_states(self, sim_results: List[Dict[str, Any]]) -> List[StateGroup]:
+    def _analyze_states(self, sim_results: list[dict[str, Any]]) -> list[StateGroup]:
         """Analyze contract states from simulation results."""
         state_counts = {}
         state_to_hash_str = {}
@@ -218,7 +222,7 @@ class StatsCollector:
     def _create_detailed_stats(
         self,
         sim_results: SimulationResults,
-        state_groups: List[StateGroup],
+        state_groups: list[StateGroup],
         runs: int,
         executed_runs: int,
         successful_runs: int,

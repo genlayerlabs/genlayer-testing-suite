@@ -1,9 +1,9 @@
 import base64
+from typing import Any
 from unittest.mock import Mock
 
 import pytest
 from eth_account import Account
-from genlayer_py.types import SimConfig
 from genlayer_py.abi import calldata
 from genlayer_py.chains import testnet_bradbury as bradbury
 from genlayer_py.client import GenLayerClient
@@ -54,7 +54,7 @@ def test_call_forwards_to_sdk(monkeypatch, read_only, custom_options):
         "account": account,
         "args": [42],
         "transaction_hash_variant": variant,
-        "sim_config": SimConfig(**context) if context else None,
+        "sim_config": context,
     }
     if read_only:
         client.read_contract.assert_called_once_with(**expected)
@@ -152,3 +152,17 @@ def test_read_method_still_rejects_transact():
 
     with pytest.raises(ValueError, match="Cannot transact read-only method"):
         contract.read().transact()
+
+
+@pytest.mark.parametrize("read_only", [True, False])
+def test_call_rejects_unknown_transaction_context_keys(monkeypatch, read_only):
+    client = Mock()
+    monkeypatch.setattr("gltest.contracts.contract.get_gl_client", lambda: client)
+    contract = Contract.new("0x123", {"methods": {"m": {"readonly": read_only}}})
+    invalid_context: Any = {"typo": 1}
+    with pytest.raises(
+        ValueError, match=r"Invalid transaction_context keys: \['typo'\]"
+    ):
+        contract.m().call(transaction_context=invalid_context)
+    client.read_contract.assert_not_called()
+    client.simulate_write_contract.assert_not_called()

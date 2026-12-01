@@ -8,8 +8,9 @@ leader on disagreement.
 from __future__ import annotations
 
 import copy
+from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Any, Callable, List, Optional, Tuple, TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from .engine import SimEngine
@@ -21,15 +22,15 @@ from .state import TxStatus
 class ConsensusResult:
     status: TxStatus
     result: Any = None
-    error: Optional[str] = None
+    error: str | None = None
     result_bytes: bytes = b""
-    votes: List[str] = field(default_factory=list)
+    votes: list[str] = field(default_factory=list)
     rotation: int = 0
 
 
 def run_consensus(
     engine: SimEngine,
-    execute_fn: Callable[[], Tuple[Any, bytes]],
+    execute_fn: Callable[[], tuple[Any, bytes]],
     num_validators: int,
     max_rotations: int,
 ) -> ConsensusResult:
@@ -45,6 +46,10 @@ def run_consensus(
     if max_rotations < 1:
         max_rotations = 1
 
+    result: Any = None
+    result_bytes = b""
+    error: str | None = None
+    votes: list[str] = []
     for rotation in range(max_rotations):
         # Snapshot for potential rollback
         state_snap = engine.create_snapshot()
@@ -101,7 +106,8 @@ def run_consensus(
 
 def _run_validators(vm, captured, num_validators):
     """Run captured validator_fns for each validator. Returns list of votes."""
-    import genlayer.vm as gl_vm
+    # The GenLayer SDK is downloaded and put on sys.path at runtime
+    import genlayer.vm as gl_vm  # pyright: ignore[reportMissingImports]
 
     votes = []
     for _ in range(num_validators):

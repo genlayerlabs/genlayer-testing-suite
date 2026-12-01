@@ -1,8 +1,9 @@
 """Tests for consensus simulation in glsim."""
 
 import json
-import pytest
 from pathlib import Path
+
+import pytest
 
 WEB_CONTRACT = str(Path(__file__).parent / "web_contract.py")
 DISAGREE_CONTRACT = str(Path(__file__).parent / "disagree_contract.py")
@@ -14,8 +15,9 @@ STORAGE_CONTRACT = str(
 @pytest.fixture
 def client_1v():
     """Leader-only (1 validator)."""
-    from glsim.server import create_app
     from starlette.testclient import TestClient
+
+    from glsim.server import create_app
 
     app = create_app(num_validators=1, max_rotations=1)
     with TestClient(app) as c:
@@ -25,8 +27,9 @@ def client_1v():
 @pytest.fixture
 def client_5v():
     """5 validators, 3 max rotations."""
-    from glsim.server import create_app
     from starlette.testclient import TestClient
+
+    from glsim.server import create_app
 
     app = create_app(num_validators=5, max_rotations=3)
     with TestClient(app) as c:
@@ -38,8 +41,7 @@ def _rpc(client, method, params=None, req_id=1):
     if params is not None:
         payload["params"] = params
     resp = client.post("/api", json=payload)
-    data = resp.json()
-    return data
+    return resp.json()
 
 
 def _deploy(client, contract_path, args=None):
@@ -69,7 +71,13 @@ def test_leader_only_with_nondet(client_1v):
     """With 1 validator, run_nondet auto-agrees (no validator check)."""
     addr = _deploy(client_1v, WEB_CONTRACT)
     mock = json.dumps({"value": "mocked"})
-    _rpc(
+    installed = _rpc(
+        client_1v,
+        "sim_installMocks",
+        {"web_mocks": {"example\\.com": {"status": 200, "body": mock}}},
+    )
+    assert "result" in installed, installed
+    data = _rpc(
         client_1v,
         "sim_call",
         {
@@ -78,9 +86,9 @@ def test_leader_only_with_nondet(client_1v):
             "args": ["http://example.com/api"],
         },
     )
-    # Should succeed — leader-only mode auto-agrees
+    assert "result" in data, data
     data = _rpc(client_1v, "sim_call", {"to": addr, "method": "get_result"})
-    # Result may be empty if web mock not installed, but shouldn't crash
+    assert data["result"]["result"] == "mocked"
 
 
 # -- Multi-validator consensus (5 validators) --
@@ -88,8 +96,9 @@ def test_leader_only_with_nondet(client_1v):
 
 def test_all_agree_with_mocks():
     """With mocks, all validators agree (deterministic)."""
-    from glsim.server import create_app
     from starlette.testclient import TestClient
+
+    from glsim.server import create_app
 
     app = create_app(num_validators=5, max_rotations=3)
     with TestClient(app) as client:
@@ -158,8 +167,9 @@ def test_deterministic_method_all_agree(client_5v):
 
 def test_consensus_module_agree():
     """Unit test: run_consensus with agreeing validators."""
-    from glsim.server import create_app
     from starlette.testclient import TestClient
+
+    from glsim.server import create_app
 
     app = create_app(num_validators=5, max_rotations=3)
     with TestClient(app) as client:
@@ -189,9 +199,10 @@ def test_consensus_module_agree():
 
 def test_consensus_direct_disagree():
     """Unit test: consensus module with disagreeing validator_fn."""
-    from glsim.consensus import run_consensus, ConsensusResult
-    from glsim.server import create_app
     from starlette.testclient import TestClient
+
+    from glsim.consensus import run_consensus
+    from glsim.server import create_app
 
     app = create_app(num_validators=5, max_rotations=2)
     with TestClient(app):
@@ -208,7 +219,7 @@ def test_consensus_direct_disagree():
         )
 
         def execute_fn():
-            result, rb = engine.call_from_calldata(addr, calldata, None)
+            result, _ = engine.call_from_calldata(addr, calldata, None)
             return result, encode_result_bytes(result)
 
         result = run_consensus(engine, execute_fn, num_validators=5, max_rotations=2)
@@ -226,33 +237,19 @@ def _deploy_via_engine(engine, contract_path, args=None):
 
 
 def test_consensus_votes_in_response():
-    """Verify eth_getTransactionByHash returns real consensus votes."""
-    from glsim.server import create_app
+    """Real consensus votes map to per-validator response votes."""
     from starlette.testclient import TestClient
+
+    from glsim.server import create_app
 
     app = create_app(num_validators=3, max_rotations=1)
     with TestClient(app) as client:
-        # Deploy via sim_deploy (doesn't go through consensus)
+        # sim_deploy and sim_call bypass consensus, so run it directly
         addr = _deploy(client, WEB_CONTRACT)
-
-        # sim_call also doesn't go through consensus.
-        # To test consensus_votes in response, need to verify via
-        # the consensus module directly + Transaction fields.
         engine = app.state.engine
-        state = app.state.store
 
         from glsim.consensus import run_consensus
         from glsim.tx_decoder import encode_calldata_result, encode_result_bytes
-        from glsim.state import Transaction, TxStatus
-
-        tx = Transaction(
-            hash=state.generate_tx_hash("test"),
-            from_address="0x" + "00" * 20,
-            to_address=addr,
-            type="call",
-            block_number=state.block_number + 1,
-            num_validators=3,
-        )
 
         mock_body = json.dumps({"value": "votes_test"})
         engine.vm.mock_web("example\\.com", {"status": 200, "body": mock_body})

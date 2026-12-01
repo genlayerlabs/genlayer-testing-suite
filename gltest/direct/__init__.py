@@ -16,21 +16,21 @@ Usage:
             assert token.balances[bob] == 100
 """
 
-from .vm import VMContext
 from .loader import (
-    deploy_contract,
-    load_contract_class,
     create_address,
     create_test_addresses,
+    deploy_contract,
+    load_contract_class,
 )
+from .vm import VMContext
 from .wasi_mock import ContractRollback, MockNotFoundError
 
 __all__ = [
-    "VMContext",
-    "deploy_contract",
-    "load_contract_class",
-    "create_address",
-    "create_test_addresses",
     "ContractRollback",
     "MockNotFoundError",
+    "VMContext",
+    "create_address",
+    "create_test_addresses",
+    "deploy_contract",
+    "load_contract_class",
 ]

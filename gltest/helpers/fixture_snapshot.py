@@ -1,14 +1,15 @@
-from typing import TypeVar, Callable, List, Any
+from collections.abc import Callable
 from dataclasses import dataclass
-from .take_snapshot import SnapshotRestorer, take_snapshot
+from typing import Any
+
 from gltest.exceptions import (
+    FixtureAnonymousFunctionError,
     FixtureSnapshotError,
     InvalidSnapshotError,
-    FixtureAnonymousFunctionError,
 )
 from gltest_cli.config.general import get_general_config
 
-T = TypeVar("T")
+from .take_snapshot import SnapshotRestorer, take_snapshot
 
 
 @dataclass
@@ -21,10 +22,10 @@ class Snapshot:
 
 
 # Global storage for snapshots
-_snapshots: List[Snapshot] = []
+_snapshots: list[Snapshot] = []
 
 
-def load_fixture(fixture: Callable[[], T]) -> T:
+def load_fixture[T](fixture: Callable[[], T]) -> T:
     """
     Useful in tests for setting up the desired state of the network.
     """
@@ -55,14 +56,13 @@ def load_fixture(fixture: Callable[[], T]) -> T:
             raise e
 
         return snapshot.data
-    else:
-        # Execute the fixture and take a snapshot
-        data = fixture()
-        restorer = take_snapshot()
+    # Execute the fixture and take a snapshot
+    data = fixture()
+    restorer = take_snapshot()
 
-        _snapshots.append(Snapshot(restorer=restorer, fixture=fixture, data=data))
+    _snapshots.append(Snapshot(restorer=restorer, fixture=fixture, data=data))
 
-        return data
+    return data
 
 
 def clear_snapshots() -> None:

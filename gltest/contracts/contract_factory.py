@@ -1,48 +1,33 @@
-import inspect
 from dataclasses import dataclass
-from typing import Type, Union, Optional, List, Any, Dict, Literal
 from pathlib import Path
-from eth_typing import (
-    Address,
-    ChecksumAddress,
-)
+from typing import Any, Literal
+
 from eth_account.signers.local import LocalAccount
+
 from gltest.artifacts import (
     find_contract_definition_from_name,
     find_contract_definition_from_path,
 )
+from gltest.assertions import tx_execution_failed
 from gltest.clients import (
     get_gl_client,
     get_gl_hosted_studio_client,
     get_local_client,
 )
-from genlayer_py.types import SimConfig
-from .contract import Contract
+from gltest.exceptions import DeploymentError
+from gltest.fees import maybe_record_fee_observation
 from gltest.logging import logger
 from gltest.types import (
-    ProtocolTransactionStatus,
-    GenLayerTransaction,
     CalldataEncodable,
+    GenLayerTransaction,
+    ProtocolTransactionStatus,
+    TransactionContext,
 )
-from gltest.assertions import tx_execution_failed
-from gltest.exceptions import DeploymentError
-from gltest_cli.config.general import get_general_config
-from gltest.fees import maybe_record_fee_observation
 from gltest.utils import extract_contract_address
-from gltest.types import TransactionContext
+from gltest_cli.config.general import get_general_config
+
+from .contract import Contract, _fee_kwargs, _sim_config
 from .wait import wait_for_transaction_receipt, wait_until_from_status
-
-
-def _fees_with_value(fees: Optional[Dict[str, Any]], fee_value: Optional[int]):
-    if fee_value is None:
-        return fees
-    return {**(fees or {}), "feeValue": fee_value}
-
-
-def _fee_kwargs(call, fees: Optional[Dict[str, Any]], fee_value: Optional[int]):
-    if "fee_value" in inspect.signature(call).parameters:
-        return {"fees": fees, "fee_value": fee_value}
-    return {"fees": _fees_with_value(fees, fee_value)}
 
 
 @dataclass
@@ -52,27 +37,23 @@ class ContractFactory:
     """
 
     contract_name: str
-    contract_code: str
+    contract_code: str | bytes
 
     @classmethod
     def from_name(
-        cls: Type["ContractFactory"], contract_name: str
+        cls: type["ContractFactory"], contract_name: str
     ) -> "ContractFactory":
         """
         Create a ContractFactory instance given the contract name.
         """
         contract_info = find_contract_definition_from_name(contract_name)
-        if contract_info is None:
-            raise ValueError(
-                f"Contract {contract_name} not found in the contracts directory"
-            )
         return cls(
             contract_name=contract_name, contract_code=contract_info.contract_code
         )
 
     @classmethod
     def from_file_path(
-        cls: Type["ContractFactory"], contract_file_path: Union[str, Path]
+        cls: type["ContractFactory"], contract_file_path: str | Path
     ) -> "ContractFactory":
         """
         Create a ContractFactory instance given the contract file path.
@@ -107,8 +88,9 @@ class ContractFactory:
         for label, get_client in clients:
             try:
                 client = get_client()
+                # genlayer-py annotates AnyStr but accepts str | bytes
                 schema = client.get_contract_schema_for_code(
-                    contract_code=self.contract_code
+                    contract_code=self.contract_code  # pyright: ignore[reportArgumentType]
                 )
                 if schema is None:
                     raise ValueError("Client returned no schema")
@@ -124,8 +106,8 @@ class ContractFactory:
 
     def build_contract(
         self,
-        contract_address: Union[Address, ChecksumAddress],
-        account: Optional[LocalAccount] = None,
+        contract_address: str,
+        account: LocalAccount | None = None,
     ) -> Contract:
         """
         Build contract from address
@@ -136,18 +118,18 @@ class ContractFactory:
 
     def deploy(
         self,
-        args: Optional[List[CalldataEncodable]] = None,
-        account: Optional[LocalAccount] = None,
-        consensus_max_rotations: Optional[int] = None,
-        fees: Optional[Dict[str, Any]] = None,
-        fee_value: Optional[int] = None,
-        wait_until: Optional[Literal["decided", "finalized"]] = None,
-        wait_interval: Optional[int] = None,
-        wait_retries: Optional[int] = None,
+        args: list[CalldataEncodable] | None = None,
+        account: LocalAccount | None = None,
+        consensus_max_rotations: int | None = None,
+        fees: dict[str, Any] | None = None,
+        fee_value: int | None = None,
+        wait_until: Literal["decided", "finalized"] | None = None,
+        wait_interval: int | None = None,
+        wait_retries: int | None = None,
         wait_transaction_status: ProtocolTransactionStatus = ProtocolTransactionStatus.ACCEPTED,
         wait_triggered_transactions: bool = False,
         wait_triggered_transactions_status: ProtocolTransactionStatus = ProtocolTransactionStatus.ACCEPTED,
-        transaction_context: Optional[TransactionContext] = None,
+        transaction_context: TransactionContext | None = None,
     ) -> Contract:
         """
         Deploy the contract and return a Contract instance (convenience method).
@@ -178,18 +160,18 @@ class ContractFactory:
 
     def deploy_contract_tx(
         self,
-        args: Optional[List[CalldataEncodable]] = None,
-        account: Optional[LocalAccount] = None,
-        consensus_max_rotations: Optional[int] = None,
-        fees: Optional[Dict[str, Any]] = None,
-        fee_value: Optional[int] = None,
-        wait_until: Optional[Literal["decided", "finalized"]] = None,
-        wait_interval: Optional[int] = None,
-        wait_retries: Optional[int] = None,
+        args: list[CalldataEncodable] | None = None,
+        account: LocalAccount | None = None,
+        consensus_max_rotations: int | None = None,
+        fees: dict[str, Any] | None = None,
+        fee_value: int | None = None,
+        wait_until: Literal["decided", "finalized"] | None = None,
+        wait_interval: int | None = None,
+        wait_retries: int | None = None,
         wait_transaction_status: ProtocolTransactionStatus = ProtocolTransactionStatus.ACCEPTED,
         wait_triggered_transactions: bool = False,
         wait_triggered_transactions_status: ProtocolTransactionStatus = ProtocolTransactionStatus.ACCEPTED,
-        transaction_context: Optional[TransactionContext] = None,
+        transaction_context: TransactionContext | None = None,
     ) -> GenLayerTransaction:
         """
         Deploy the contract and return the transaction receipt.
@@ -213,14 +195,7 @@ class ContractFactory:
 
         client = get_gl_client()
         try:
-            sim_config = None
-            if transaction_context:
-                try:
-                    sim_config = SimConfig(**transaction_context)
-                except TypeError as e:
-                    raise ValueError(
-                        f"Invalid transaction_context keys: {sorted(transaction_context.keys())}"
-                    ) from e
+            sim_config = _sim_config(transaction_context)
             tx_hash = client.deploy_contract(
                 code=self.contract_code,
                 args=args,
@@ -254,13 +229,13 @@ class ContractFactory:
             return tx_receipt
         except Exception as e:
             raise DeploymentError(
-                f"Failed to deploy contract {self.contract_name}: {str(e)}"
+                f"Failed to deploy contract {self.contract_name}: {e!s}"
             ) from e
 
 
 def get_contract_factory(
-    contract_name: Optional[str] = None,
-    contract_file_path: Optional[Union[str, Path]] = None,
+    contract_name: str | None = None,
+    contract_file_path: str | Path | None = None,
 ) -> ContractFactory:
     """
     Get a ContractFactory instance for a contract.
@@ -276,9 +251,8 @@ def get_contract_factory(
             "Only one of contract_name or contract_file_path should be provided"
         )
 
-    if contract_name is None and contract_file_path is None:
-        raise ValueError("Either contract_name or contract_file_path must be provided")
-
     if contract_name is not None:
         return ContractFactory.from_name(contract_name)
-    return ContractFactory.from_file_path(contract_file_path)
+    if contract_file_path is not None:
+        return ContractFactory.from_file_path(contract_file_path)
+    raise ValueError("Either contract_name or contract_file_path must be provided")

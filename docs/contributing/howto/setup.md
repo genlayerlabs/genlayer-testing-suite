@@ -27,9 +27,15 @@ After changing dependencies in `pyproject.toml`, run `uv lock` and commit `uv.lo
 uv run pre-commit install
 ```
 
-`.pre-commit-config.yaml` formats Python with Black, fixes trailing whitespace and final newlines, checks local Markdown
-links and checks commit messages, see [committing.md](committing.md). `uv run pre-commit run --all-files` runs them on
-the whole tree, as CI does, with the `pre-commit` version from `uv.lock`
+`.pre-commit-config.yaml` formats Python with Black, lints it with ruff (`--fix`), type-checks it with pyright, fixes
+trailing whitespace and final newlines, checks local Markdown links and checks commit messages, see
+[committing.md](committing.md). `uv run pre-commit run --all-files` runs them on the whole tree, as CI does, with the
+`pre-commit` version from `uv.lock`
+
+pyright runs from `.venv/` with the version from `uv.lock`, so it needs `uv sync --extra sim`; ruff and pyright read
+their settings from `pyproject.toml`. GenVM contracts are excluded from pyright, since the `genlayer` SDK they import is
+only downloaded at runtime; an import of it elsewhere carries `# pyright: ignore[reportMissingImports]`. Every
+suppression names its rule and gives a reason
 
 ## Building
 

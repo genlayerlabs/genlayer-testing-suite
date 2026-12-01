@@ -10,23 +10,25 @@ _UNSET = object()
 
 def import_calldata() -> Any:
     """Return the v0.3 calldata module from the active SDK path."""
-    from genlayer import calldata
+    # SDK is downloaded at runtime
+    from genlayer import calldata  # pyright: ignore[reportMissingImports]
 
     return calldata
 
 
 def import_types() -> Any:
     """Return the v0.3 types module from the active SDK path."""
-    from genlayer import types as sdk_types
+    # SDK is downloaded at runtime
+    from genlayer import types as sdk_types  # pyright: ignore[reportMissingImports]
 
     return sdk_types
 
 
-def import_address() -> type:
+def import_address() -> Any:
     return import_types().Address
 
 
-def import_address_u256() -> tuple[type, Any]:
+def import_address_u256() -> tuple[Any, Any]:
     sdk_types = import_types()
     return sdk_types.Address, sdk_types.u256
 

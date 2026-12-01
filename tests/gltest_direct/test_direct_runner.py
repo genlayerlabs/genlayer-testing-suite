@@ -9,11 +9,16 @@ Tests the full flow of:
 - Mock web/LLM
 """
 
-import pytest
+import hashlib
+import os
+import sys
+import warnings
 from pathlib import Path
 
-from gltest.direct import VMContext, deploy_contract, create_address
-from gltest.direct.wasi_mock import ContractRollback, MockNotFoundError
+import pytest
+
+from gltest.direct import VMContext, create_address, deploy_contract
+from gltest.direct.wasi_mock import ContractRollback
 
 # Path to example contracts
 CONTRACTS_DIR = Path(__file__).parent.parent / "examples" / "contracts"
@@ -151,13 +156,25 @@ class TestMocking:
 
         result = vm._match_web_mock("https://api.example.com/price/btc")
         assert result is not None
-        assert result["status"] == 200
+        assert result.get("status") == 200
 
     def test_web_mock_no_match_returns_none(self):
         """Unmatched web requests return None."""
         vm = VMContext()
         result = vm._match_web_mock("https://unknown.com/api")
         assert result is None
+
+    def test_empty_web_mock_answers_with_defaults(self):
+        """An empty mock still matches and answers 200 with an empty body."""
+        from gltest.direct.wasi_mock import _handle_web_request
+
+        vm = VMContext()
+        vm.mock_web(r"example\.com", {})
+
+        result = _handle_web_request(vm, {"url": "https://example.com"})
+        assert result == {
+            "ok": {"response": {"status": 200, "headers": {}, "body": b""}}
+        }
 
     def test_llm_mock_registration(self):
         """LLM mocks can be registered and matched."""
@@ -200,17 +217,21 @@ class TestExpectRevert:
         """expect_revert fails if call succeeds."""
         vm = VMContext()
 
-        with pytest.raises(AssertionError, match="Expected revert"):
-            with vm.expect_revert():
-                pass  # No revert
+        with (
+            pytest.raises(AssertionError, match="Expected revert"),
+            vm.expect_revert(),
+        ):
+            pass  # No revert
 
     def test_expect_revert_wrong_message(self):
         """expect_revert fails if message doesn't match."""
         vm = VMContext()
 
-        with pytest.raises(AssertionError, match="Expected revert with message"):
-            with vm.expect_revert("expected message"):
-                raise ContractRollback("different message")
+        with (
+            pytest.raises(AssertionError, match="Expected revert with message"),
+            vm.expect_revert("expected message"),
+        ):
+            raise ContractRollback("different message")
 
 
 class TestActivation:
@@ -260,8 +281,10 @@ class TestNondetRestrictions:
         # Deploy contract to get SDK loaded and run_nondet patched
         direct_deploy(str(CONTRACTS_DIR / "storage.py"), "v")
 
-        import genlayer.vm as gl_vm
-        from genlayer import calldata
+        # SDK is on sys.path once a contract is deployed
+        import genlayer.vm as gl_vm  # pyright: ignore[reportMissingImports]
+        from genlayer import calldata  # pyright: ignore[reportMissingImports]
+
         from gltest.direct import wasi_mock
 
         def bad_leader():
@@ -274,15 +297,17 @@ class TestNondetRestrictions:
             wasi_mock.gl_call(calldata.encode(request))
             return "should not reach"
 
-        with pytest.raises(RuntimeError, match="Cross-contract call.*forbidden"):
+        with pytest.raises(RuntimeError, match=r"Cross-contract call.*forbidden"):
             gl_vm.run_nondet(bad_leader, lambda r: True)
 
     def test_deploy_contract_forbidden_in_nondet(self, direct_vm, direct_deploy):
         """EmitInternalDeployMessage inside run_nondet raises RuntimeError."""
         direct_deploy(str(CONTRACTS_DIR / "storage.py"), "v")
 
-        import genlayer.vm as gl_vm
-        from genlayer import calldata
+        # SDK is on sys.path once a contract is deployed
+        import genlayer.vm as gl_vm  # pyright: ignore[reportMissingImports]
+        from genlayer import calldata  # pyright: ignore[reportMissingImports]
+
         from gltest.direct import wasi_mock
 
         def bad_leader():
@@ -290,15 +315,17 @@ class TestNondetRestrictions:
             wasi_mock.gl_call(calldata.encode(request))
             return "should not reach"
 
-        with pytest.raises(RuntimeError, match="Cross-contract call.*forbidden"):
+        with pytest.raises(RuntimeError, match=r"Cross-contract call.*forbidden"):
             gl_vm.run_nondet(bad_leader, lambda r: True)
 
     def test_post_message_forbidden_in_nondet(self, direct_vm, direct_deploy):
         """EmitInternalMessage inside run_nondet raises RuntimeError."""
         direct_deploy(str(CONTRACTS_DIR / "storage.py"), "v")
 
-        import genlayer.vm as gl_vm
-        from genlayer import calldata
+        # SDK is on sys.path once a contract is deployed
+        import genlayer.vm as gl_vm  # pyright: ignore[reportMissingImports]
+        from genlayer import calldata  # pyright: ignore[reportMissingImports]
+
         from gltest.direct import wasi_mock
 
         def bad_leader():
@@ -311,15 +338,17 @@ class TestNondetRestrictions:
             wasi_mock.gl_call(calldata.encode(request))
             return "should not reach"
 
-        with pytest.raises(RuntimeError, match="Cross-contract call.*forbidden"):
+        with pytest.raises(RuntimeError, match=r"Cross-contract call.*forbidden"):
             gl_vm.run_nondet(bad_leader, lambda r: True)
 
     def test_non_cross_contract_ops_allowed_in_nondet(self, direct_vm, direct_deploy):
         """Trace and other non-cross-contract ops work inside run_nondet."""
         direct_deploy(str(CONTRACTS_DIR / "storage.py"), "v")
 
-        import genlayer.vm as gl_vm
-        from genlayer import calldata
+        # SDK is on sys.path once a contract is deployed
+        import genlayer.vm as gl_vm  # pyright: ignore[reportMissingImports]
+        from genlayer import calldata  # pyright: ignore[reportMissingImports]
+
         from gltest.direct import wasi_mock
 
         def good_leader():
@@ -334,7 +363,9 @@ class TestNondetRestrictions:
         """Cross-contract calls outside run_nondet do not raise."""
         direct_deploy(str(CONTRACTS_DIR / "storage.py"), "v")
 
-        from genlayer import calldata
+        # SDK is on sys.path once a contract is deployed
+        from genlayer import calldata  # pyright: ignore[reportMissingImports]
+
         from gltest.direct import wasi_mock
 
         request = {
@@ -351,8 +382,10 @@ class TestNondetRestrictions:
         """_in_nondet flag is cleared even when leader_fn raises."""
         direct_deploy(str(CONTRACTS_DIR / "storage.py"), "v")
 
-        import genlayer.vm as gl_vm
-        from genlayer import calldata
+        # SDK is on sys.path once a contract is deployed
+        import genlayer.vm as gl_vm  # pyright: ignore[reportMissingImports]
+        from genlayer import calldata  # pyright: ignore[reportMissingImports]
+
         from gltest.direct import wasi_mock
 
         vm = wasi_mock.get_vm()
@@ -364,7 +397,7 @@ class TestNondetRestrictions:
             gl_vm.run_nondet(failing_leader, lambda r: True)
 
         # Flag must be cleared after exception
-        assert not getattr(vm, "_in_nondet", False)
+        assert not vm._in_nondet
 
         # Cross-contract call should work now (outside nondet)
         request = {
@@ -375,3 +408,65 @@ class TestNondetRestrictions:
         }
         result = wasi_mock.gl_call(calldata.encode(request))
         assert result == 2**32 - 1  # No hook, but no RuntimeError
+
+
+class TestCheckPickling:
+    """check_pickling validates run_nondet closures with the runner's cloudpickle."""
+
+    def test_picklable_functions_do_not_warn(self, direct_vm, direct_deploy):
+        direct_deploy(str(CONTRACTS_DIR / "storage.py"), "v")
+        # SDK is on sys.path once a contract is deployed
+        import genlayer.vm as gl_vm  # pyright: ignore[reportMissingImports]
+
+        direct_vm.check_pickling = True
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            gl_vm.run_nondet(lambda: 1, lambda r: True)
+
+        assert [str(w.message) for w in caught] == []
+
+    def test_unpicklable_leader_warns(self, direct_vm, direct_deploy):
+        direct_deploy(str(CONTRACTS_DIR / "storage.py"), "v")
+        # SDK is on sys.path once a contract is deployed
+        import genlayer.vm as gl_vm  # pyright: ignore[reportMissingImports]
+
+        hasher = hashlib.sha256()
+        direct_vm.check_pickling = True
+        with pytest.warns(RuntimeWarning, match="leader_fn is not picklable"):
+            gl_vm.run_nondet(lambda: hasher.digest(), lambda r: True)
+
+
+class TestDeployIsolation:
+    """Deploys leave process state as they found it."""
+
+    def test_stdin_restored_after_a_second_deploy(self):
+        before = os.fstat(0)
+        vm = VMContext()
+        vm.sender = create_address("default_sender")
+
+        with vm.activate():
+            deploy_contract(CONTRACTS_DIR / "storage.py", vm, "v")
+            # The SDK allows one contract per activation, after the message is injected
+            with pytest.raises(ImportError, match="only one contract"):
+                deploy_contract(CONTRACTS_DIR / "user_storage.py", vm)
+
+        after = os.fstat(0)
+        assert (after.st_dev, after.st_ino) == (before.st_dev, before.st_ino)
+
+    def test_import_error_in_constructor_runs_it_once(self, direct_deploy, tmp_path):
+        contract = tmp_path / "failing_init.py"
+        contract.write_text(
+            '# { "Depends": "py-genlayer:latest" }\n'
+            "import genlayer as gl\n"
+            "INIT_CALLS = []\n"
+            "class FailingInit(gl.contract.Contract):\n"
+            "    value: str\n"
+            "    def __init__(self):\n"
+            "        INIT_CALLS.append(1)\n"
+            "        import _gltest_missing_module\n"
+        )
+
+        with pytest.raises(ImportError, match="_gltest_missing_module"):
+            direct_deploy(str(contract))
+
+        assert sys.modules["_contract_failing_init"].INIT_CALLS == [1]

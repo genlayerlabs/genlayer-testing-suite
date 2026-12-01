@@ -1,4 +1,4 @@
-from gltest import get_contract_factory, create_account, get_accounts
+from gltest import create_account, get_accounts, get_contract_factory
 from gltest.assertions import tx_execution_succeeded
 from gltest_cli.config.general import get_general_config
 

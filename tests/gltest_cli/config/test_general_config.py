@@ -1,18 +1,21 @@
-import pytest
 from pathlib import Path
-from gltest_cli.config.types import (
-    GeneralConfig,
-    UserConfig,
-    PluginConfig,
-    PathConfig,
-    NetworkConfigData,
-)
+from typing import Any
+
+import pytest
+from genlayer_py.chains import studio_devnet, studionet
+
 from gltest_cli.config.constants import (
     DEFAULT_ARTIFACTS_DIR,
     DEFAULT_CONTRACTS_DIR,
     TESTNET_CHAINS,
 )
-from genlayer_py.chains import studio_devnet, studionet
+from gltest_cli.config.types import (
+    GeneralConfig,
+    NetworkConfigData,
+    PathConfig,
+    PluginConfig,
+    UserConfig,
+)
 
 
 def test_general_config_artifacts_methods():
@@ -162,22 +165,24 @@ def test_path_config_validation():
     assert valid_config.contracts == Path("contracts")
     assert valid_config.artifacts == Path("artifacts")
 
-    # Test with string paths
-    string_config = PathConfig(contracts="contracts", artifacts="artifacts")
-    # PathConfig should handle string conversion in __post_init__
-    assert string_config.contracts == "contracts"
-    assert string_config.artifacts == "artifacts"
+    # Strings are accepted at runtime and converted
+    contracts: Any = "contracts"
+    artifacts: Any = "artifacts"
+    string_config = PathConfig(contracts=contracts, artifacts=artifacts)
+    assert string_config.contracts == Path("contracts")
+    assert string_config.artifacts == Path("artifacts")
 
 
 def test_path_config_invalid_types():
     """Test PathConfig validation with invalid types."""
+    not_a_path: Any = 123
     # Test invalid artifacts type
     with pytest.raises(ValueError, match="artifacts must be a string or Path"):
-        PathConfig(artifacts=123)
+        PathConfig(artifacts=not_a_path)
 
     # Test invalid contracts type (existing validation)
     with pytest.raises(ValueError, match="contracts must be a string or Path"):
-        PathConfig(contracts=123)
+        PathConfig(contracts=not_a_path)
 
 
 def test_general_config_contracts_default():
