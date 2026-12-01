@@ -1,8 +1,8 @@
 from gltest import (
-    get_contract_factory,
-    get_default_account,
     create_account,
     get_accounts,
+    get_contract_factory,
+    get_default_account,
 )
 from gltest.assertions import tx_execution_succeeded
 from gltest_cli.config.general import get_general_config

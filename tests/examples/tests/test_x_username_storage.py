@@ -1,9 +1,9 @@
-from gltest import get_contract_factory
-from gltest.assertions import tx_execution_succeeded
-from gltest import get_validator_factory
-from gltest.types import MockedWebResponse
 import json
 import urllib.parse
+
+from gltest import get_contract_factory, get_validator_factory
+from gltest.assertions import tx_execution_succeeded
+from gltest.types import MockedWebResponse, TransactionContext
 
 
 def get_username_url(username: str) -> str:
@@ -31,7 +31,9 @@ def test_x_username_storage():
         count=5,
         mock_web_response=mock_web_response,
     )
-    transaction_context = {"validators": [v.to_dict() for v in validators]}
+    transaction_context: TransactionContext = {
+        "validators": [v.to_dict() for v in validators]
+    }
 
     factory = get_contract_factory("XUsernameStorage")
     contract = factory.deploy(transaction_context=transaction_context)

@@ -2,7 +2,7 @@ import json
 
 from gltest import get_contract_factory, get_validator_factory
 from gltest.assertions import tx_execution_succeeded
-from gltest.types import MockedLLMResponse
+from gltest.types import MockedLLMResponse, TransactionContext
 
 
 def create_mock_response(markets_data) -> MockedLLMResponse:
@@ -95,6 +95,7 @@ def test_intelligent_oracle_factory_pattern():
 
     # Create markets through factory
     created_market_contracts = []
+    registered_addresses = []
     for market_data in markets_data:
         create_result = registry_contract.create_new_prediction_market(
             args=[
@@ -200,7 +201,9 @@ def test_intelligent_oracle_factory_pattern_mocked():
     )
 
     # Create transaction context once to avoid duplication
-    transaction_context = {"validators": [v.to_dict() for v in validators]}
+    transaction_context: TransactionContext = {
+        "validators": [v.to_dict() for v in validators]
+    }
 
     # Get the intelligent oracle factory
     intelligent_oracle_factory = get_contract_factory("IntelligentOracle")
@@ -214,6 +217,7 @@ def test_intelligent_oracle_factory_pattern_mocked():
 
     # Create markets through factory
     created_market_contracts = []
+    registered_addresses = []
     for market_data in markets_data:
         create_result = registry_contract.create_new_prediction_market(
             args=[

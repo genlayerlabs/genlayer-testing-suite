@@ -2,9 +2,10 @@
 # { "Depends": "py-genlayer:latest" }
 
 import json
+from datetime import datetime
 from enum import Enum
-from datetime import datetime, timezone
 from urllib.parse import urlparse
+
 import genlayer as gl
 
 
@@ -139,7 +140,7 @@ class IntelligentOracle(gl.contract.Contract):
 
         for resource_url in resources_to_check:
 
-            def evaluate_single_source() -> str:
+            def evaluate_single_source(resource_url: str = resource_url) -> str:
                 resource_web_data = gl.nondet.web.render(resource_url, mode="text")
                 print(resource_web_data)
 

@@ -20,7 +20,7 @@ paths:
 environment: .env
 """
 
-    pytester.makefile(".config.yaml", **{"gltest": config_content})
+    pytester.makefile(".config.yaml", gltest=config_content)
 
     result = pytester.runpytest("-v")
 
@@ -54,7 +54,7 @@ paths:
 environment: .env
 """
 
-    pytester.makefile(".config.yaml", **{"gltest": config_content})
+    pytester.makefile(".config.yaml", gltest=config_content)
 
     result = pytester.runpytest("-v")
 
@@ -88,7 +88,7 @@ paths:
 environment: .env
 """
 
-    pytester.makefile(".config.yaml", **{"gltest": config_content})
+    pytester.makefile(".config.yaml", gltest=config_content)
 
     # CLI flag should override network config
     result = pytester.runpytest("--leader-only", "-v")
@@ -122,7 +122,7 @@ paths:
 environment: .env
 """
 
-    pytester.makefile(".config.yaml", **{"gltest": config_content})
+    pytester.makefile(".config.yaml", gltest=config_content)
 
     result = pytester.runpytest("-v")
     result.stdout.fnmatch_lines(
@@ -165,7 +165,7 @@ paths:
 environment: .env
 """
 
-    pytester.makefile(".config.yaml", **{"gltest": config_content})
+    pytester.makefile(".config.yaml", gltest=config_content)
 
     result = pytester.runpytest("-v")
     result.stdout.fnmatch_lines(
@@ -204,7 +204,7 @@ paths:
 environment: .env
 """
 
-    pytester.makefile(".config.yaml", **{"gltest": config_content})
+    pytester.makefile(".config.yaml", gltest=config_content)
 
     result = pytester.runpytest("-v")
     result.stdout.fnmatch_lines(
@@ -257,7 +257,7 @@ paths:
 environment: .env
 """
 
-    pytester.makefile(".config.yaml", **{"gltest": config_content})
+    pytester.makefile(".config.yaml", gltest=config_content)
 
     result = pytester.runpytest("-v")
     result.stdout.fnmatch_lines(
@@ -293,7 +293,7 @@ paths:
 environment: .env
 """
 
-    pytester.makefile(".config.yaml", **{"gltest": config_content})
+    pytester.makefile(".config.yaml", gltest=config_content)
 
     result = pytester.runpytest("-v")
     result.stdout.fnmatch_lines(
@@ -326,7 +326,7 @@ paths:
 environment: .env.test
 """
 
-    pytester.makefile(".config.yaml", **{"gltest": config_content})
+    pytester.makefile(".config.yaml", gltest=config_content)
 
     result = pytester.runpytest("-v")
     result.stdout.fnmatch_lines(
@@ -370,7 +370,7 @@ paths:
 environment: .env
 """
 
-    pytester.makefile(".config.yaml", **{"gltest": config_content})
+    pytester.makefile(".config.yaml", gltest=config_content)
 
     result = pytester.runpytest("--network=testnet", "-v")
     result.stdout.fnmatch_lines(
@@ -404,7 +404,7 @@ paths:
 environment: .env
 """
 
-    pytester.makefile(".config.yaml", **{"gltest": config_content})
+    pytester.makefile(".config.yaml", gltest=config_content)
 
     result = pytester.runpytest(
         "--default-wait-interval=3000", "--default-wait-retries=20", "-v"
@@ -442,7 +442,7 @@ paths:
 environment: .env
 """
 
-    pytester.makefile(".config.yaml", **{"gltest": config_content})
+    pytester.makefile(".config.yaml", gltest=config_content)
 
     result = pytester.runpytest("-v")
     result.stdout.fnmatch_lines(
@@ -479,7 +479,7 @@ paths:
 environment: .env
 """
 
-    pytester.makefile(".config.yaml", **{"gltest": config_content})
+    pytester.makefile(".config.yaml", gltest=config_content)
 
     result = pytester.runpytest(
         "--default-wait-retries=20", "--default-wait-interval=2000", "-v"
@@ -516,7 +516,7 @@ paths:
 environment: .env
 """
 
-    pytester.makefile(".config.yaml", **{"gltest": config_content})
+    pytester.makefile(".config.yaml", gltest=config_content)
 
     result = pytester.runpytest("-v")
     result.stdout.fnmatch_lines(

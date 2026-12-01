@@ -9,9 +9,9 @@ import hashlib
 import os
 import time
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from enum import Enum
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 DEFAULT_CHAIN_ID = 61127
 
@@ -36,24 +36,24 @@ class DeployedContract:
     address: str
     code_path: str
     instance: Any = None  # live contract object
-    schema: Optional[Dict] = None
+    schema: dict | None = None
 
 
 @dataclass
 class Transaction:
     hash: str
     from_address: str
-    to_address: Optional[str]
+    to_address: str | None
     status: TxStatus = TxStatus.PENDING
     type: str = "call"  # "deploy" | "call"
-    method: Optional[str] = None
-    args: List = field(default_factory=list)
-    kwargs: Dict = field(default_factory=dict)
+    method: str | None = None
+    args: list = field(default_factory=list)
+    kwargs: dict = field(default_factory=dict)
     result: Any = None
-    error: Optional[str] = None
+    error: str | None = None
     created_at: float = field(default_factory=time.time)
     block_number: int = 0
-    consensus_data: Optional[Dict] = None
+    consensus_data: dict | None = None
     # RPC compat fields
     gl_tx_id: int = 0
     eth_tx_hash: str = ""
@@ -63,29 +63,29 @@ class Transaction:
     num_validators: int = 1
     value: int = 0
     fee_value: int = 0
-    valid_until: Optional[int] = None
-    salt_nonce: Optional[int] = None
-    fees_distribution: Optional[Dict[str, Any]] = None
-    message_allocations: List[Dict[str, Any]] = field(default_factory=list)
+    valid_until: int | None = None
+    salt_nonce: int | None = None
+    fees_distribution: dict[str, Any] | None = None
+    message_allocations: list[dict[str, Any]] = field(default_factory=list)
     message_allocations_count: int = 0
-    consensus_votes: Dict[str, str] = field(default_factory=dict)
+    consensus_votes: dict[str, str] = field(default_factory=dict)
     consensus_rotation: int = 0
-    triggered_transactions: List[str] = field(default_factory=list)
+    triggered_transactions: list[str] = field(default_factory=list)
 
 
 class StateStore:
     """In-memory state for the simulated network."""
 
     def __init__(self, chain_id: int = DEFAULT_CHAIN_ID, seed: str | None = None):
-        self.accounts: Dict[str, Account] = {}
-        self.contracts: Dict[str, DeployedContract] = {}
-        self.transactions: Dict[str, Transaction] = {}
+        self.accounts: dict[str, Account] = {}
+        self.contracts: dict[str, DeployedContract] = {}
+        self.transactions: dict[str, Transaction] = {}
         self.block_number: int = 0
         self.chain_id: int = chain_id
         self._seed: str = seed if seed is not None else os.urandom(16).hex()
         self._next_gl_tx_id: int = 1
-        self._gl_to_hash: Dict[int, str] = {}
-        self._eth_hash_to_hash: Dict[str, str] = {}
+        self._gl_to_hash: dict[int, str] = {}
+        self._eth_hash_to_hash: dict[str, str] = {}
         # Cumulative time offset in seconds (Anvil-style evm_increaseTime)
         self._time_offset_seconds: int = 0
 
@@ -105,7 +105,7 @@ class StateStore:
         return acct.balance if acct else 0
 
     def register_contract(
-        self, address: str, code_path: str, instance: Any, schema: Optional[Dict] = None
+        self, address: str, code_path: str, instance: Any, schema: dict | None = None
     ) -> DeployedContract:
         contract = DeployedContract(
             address=address.lower(),
@@ -116,13 +116,13 @@ class StateStore:
         self.contracts[address.lower()] = contract
         return contract
 
-    def get_contract(self, address: str) -> Optional[DeployedContract]:
+    def get_contract(self, address: str) -> DeployedContract | None:
         return self.contracts.get(address.lower())
 
     def add_transaction(self, tx: Transaction) -> None:
         self.transactions[tx.hash] = tx
 
-    def get_transaction(self, tx_hash: str) -> Optional[Transaction]:
+    def get_transaction(self, tx_hash: str) -> Transaction | None:
         return self.transactions.get(tx_hash)
 
     def next_block(self) -> int:
@@ -158,11 +158,11 @@ class StateStore:
         if tx.eth_tx_hash:
             self._eth_hash_to_hash[tx.eth_tx_hash.lower()] = tx.hash
 
-    def get_tx_by_gl_id(self, gl_tx_id: int) -> Optional[Transaction]:
+    def get_tx_by_gl_id(self, gl_tx_id: int) -> Transaction | None:
         tx_hash = self._gl_to_hash.get(gl_tx_id)
         return self.transactions.get(tx_hash) if tx_hash else None
 
-    def get_tx_by_eth_hash(self, eth_hash: str) -> Optional[Transaction]:
+    def get_tx_by_eth_hash(self, eth_hash: str) -> Transaction | None:
         tx_hash = self._eth_hash_to_hash.get(eth_hash.lower())
         return self.transactions.get(tx_hash) if tx_hash else None
 
@@ -176,13 +176,11 @@ class StateStore:
     def set_time(self, iso_datetime: str) -> int:
         """Set offset so effective time equals the given datetime. Returns offset."""
         target = datetime.fromisoformat(iso_datetime.replace("Z", "+00:00"))
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         self._time_offset_seconds = int((target - now).total_seconds())
         return self._time_offset_seconds
 
     def get_effective_datetime(self) -> str:
         """Get current effective datetime (wall clock + offset) as ISO string."""
-        effective = datetime.now(timezone.utc) + timedelta(
-            seconds=self._time_offset_seconds
-        )
+        effective = datetime.now(UTC) + timedelta(seconds=self._time_offset_seconds)
         return effective.isoformat()

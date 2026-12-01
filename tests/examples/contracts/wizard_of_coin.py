@@ -1,8 +1,8 @@
 # v0.1.0
 # { "Depends": "py-genlayer:latest" }
-import genlayer as gl
-
 import json
+
+import genlayer as gl
 
 
 class WizardOfCoin(gl.contract.Contract):

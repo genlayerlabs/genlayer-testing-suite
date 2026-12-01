@@ -4,8 +4,9 @@ These fixtures can be imported and used in test files.
 """
 
 import pytest
-from gltest.clients import get_gl_client
+
 from gltest.accounts import get_accounts, get_default_account
+from gltest.clients import get_gl_client
 from gltest.network import get_current_chain_type, get_current_network
 
 

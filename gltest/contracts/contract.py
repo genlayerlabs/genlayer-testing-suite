@@ -1,28 +1,40 @@
 import base64
 import inspect
 import types
-from eth_account.signers.local import LocalAccount
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from gltest.clients import get_gl_client
-from gltest.types import (
-    CalldataEncodable,
-    GenLayerTransaction,
-    ProtocolTransactionStatus,
-    TransactionHashVariant,
-    TransactionContext,
-)
-from genlayer_py.types import SimConfig
+from typing import TYPE_CHECKING, Any, Literal, Protocol, cast
+
+from eth_account.signers.local import LocalAccount
+from eth_typing import HexStr
 from genlayer_py.abi import calldata
 from genlayer_py.exceptions import GenLayerError
-from typing import List, Any, Optional, Dict, Callable, Literal
-from gltest_cli.config.general import get_general_config
+from genlayer_py.types import SimConfig
+
+from gltest.clients import get_gl_client
 from gltest.fees import maybe_record_fee_observation
+from gltest.types import (
+    CalldataEncodable,
+    ProtocolTransactionStatus,
+    TransactionContext,
+    TransactionHashVariant,
+)
+from gltest_cli.config.general import get_general_config
+
 from .contract_functions import ContractFunction
-from .stats_collector import StatsCollector, SimulationConfig
+from .stats_collector import SimulationConfig, StatsCollector
 from .wait import wait_for_transaction_receipt, wait_until_from_status
 
 
-def _fees_with_value(fees: Optional[Dict[str, Any]], fee_value: Optional[int]):
+class SchemaMethod(Protocol):
+    def __call__(
+        self, args: list[CalldataEncodable] | None = None
+    ) -> ContractFunction: ...
+
+
+def _fees_with_value(
+    fees: dict[str, Any] | None, fee_value: int | None
+) -> dict[str, Any] | None:
     if fee_value is None:
         return fees
     return {**(fees or {}), "feeValue": fee_value}
@@ -30,43 +42,47 @@ def _fees_with_value(fees: Optional[Dict[str, Any]], fee_value: Optional[int]):
 
 def _fee_kwargs(
     call: Callable,
-    fees: Optional[Dict[str, Any]],
-    fee_value: Optional[int],
-):
+    fees: dict[str, Any] | None,
+    fee_value: int | None,
+) -> dict[str, Any]:
     if "fee_value" in inspect.signature(call).parameters:
         return {"fees": fees, "fee_value": fee_value}
     return {"fees": _fees_with_value(fees, fee_value)}
 
 
+def _sim_config(transaction_context: TransactionContext | None) -> SimConfig | None:
+    if not transaction_context:
+        return None
+    unknown = transaction_context.keys() - (
+        SimConfig.__required_keys__ | SimConfig.__optional_keys__
+    )
+    if unknown:
+        raise ValueError(f"Invalid transaction_context keys: {sorted(unknown)}")
+    # SimConfig marks every key required, but only the keys the caller set are sent
+    return cast(SimConfig, dict(transaction_context))
+
+
 def read_contract_wrapper(
     self,
     method_name: str,
-    args: Optional[List[CalldataEncodable]] = None,
-) -> Any:
+    args: list[CalldataEncodable] | None = None,
+) -> ContractFunction:
     """
     Wrapper to the contract read method.
     """
 
     def call_method(
         transaction_hash_variant: TransactionHashVariant = TransactionHashVariant.LATEST_NONFINAL,
-        transaction_context: Optional[TransactionContext] = None,
+        transaction_context: TransactionContext | None = None,
     ):
         client = get_gl_client()
-        sim_config = None
-        if transaction_context:
-            try:
-                sim_config = SimConfig(**transaction_context)
-            except TypeError as e:
-                raise ValueError(
-                    f"Invalid transaction_context keys: {sorted(transaction_context.keys())}"
-                ) from e
         return client.read_contract(
             address=self.address,
             function_name=method_name,
             account=self.account,
             args=args,
             transaction_hash_variant=transaction_hash_variant,
-            sim_config=sim_config,
+            sim_config=_sim_config(transaction_context),
         )
 
     return ContractFunction(
@@ -76,13 +92,14 @@ def read_contract_wrapper(
     )
 
 
-def _decode_simulation_result(receipt: Dict[str, Any]) -> Any:
+def _decode_simulation_result(receipt: dict[str, Any]) -> Any:
     """Decode Studio's execution receipt or glsim's legacy leader receipt."""
     studio_receipt = "execution_result" in receipt
     if not studio_receipt:
-        receipt = receipt["consensus_data"]["leader_receipt"]
-        if isinstance(receipt, list):
-            receipt = receipt[0]
+        leader_receipt = receipt["consensus_data"]["leader_receipt"]
+        if isinstance(leader_receipt, list):
+            leader_receipt = leader_receipt[0]
+        receipt = leader_receipt
     result = base64.b64decode(receipt["result"], validate=True)
     status = receipt["execution_result"]
     if status != "SUCCESS" or (studio_receipt and (not result or result[0] != 0)):
@@ -94,18 +111,18 @@ def _decode_simulation_result(receipt: Dict[str, Any]) -> Any:
 def write_contract_wrapper(
     self,
     method_name: str,
-    args: Optional[List[CalldataEncodable]] = None,
-) -> GenLayerTransaction:
+    args: list[CalldataEncodable] | None = None,
+) -> ContractFunction:
     """
     Wrapper to the contract write method.
     """
 
     def call_method(
         transaction_hash_variant: TransactionHashVariant = TransactionHashVariant.LATEST_NONFINAL,
-        transaction_context: Optional[TransactionContext] = None,
+        transaction_context: TransactionContext | None = None,
         value: int = 0,
-        fees: Optional[Dict[str, Any]] = None,
-        fee_value: Optional[int] = None,
+        fees: dict[str, Any] | None = None,
+        fee_value: int | None = None,
     ):
         client = get_gl_client()
         receipt = client.simulate_write_contract(
@@ -116,24 +133,22 @@ def write_contract_wrapper(
             value=value,
             **_fee_kwargs(client.simulate_write_contract, fees, fee_value),
             transaction_hash_variant=transaction_hash_variant,
-            sim_config=(
-                SimConfig(**transaction_context) if transaction_context else None
-            ),
+            sim_config=_sim_config(transaction_context),
         )
         return _decode_simulation_result(receipt)
 
     def transact_method(
         value: int = 0,
-        consensus_max_rotations: Optional[int] = None,
-        fees: Optional[Dict[str, Any]] = None,
-        fee_value: Optional[int] = None,
-        wait_until: Optional[Literal["decided", "finalized"]] = None,
+        consensus_max_rotations: int | None = None,
+        fees: dict[str, Any] | None = None,
+        fee_value: int | None = None,
+        wait_until: Literal["decided", "finalized"] | None = None,
         wait_transaction_status: ProtocolTransactionStatus = ProtocolTransactionStatus.ACCEPTED,
-        wait_interval: Optional[int] = None,
-        wait_retries: Optional[int] = None,
+        wait_interval: int | None = None,
+        wait_retries: int | None = None,
         wait_triggered_transactions: bool = False,
         wait_triggered_transactions_status: ProtocolTransactionStatus = ProtocolTransactionStatus.ACCEPTED,
-        transaction_context: Optional[TransactionContext] = None,
+        transaction_context: TransactionContext | None = None,
     ):
         """
         Transact the contract method.
@@ -155,14 +170,7 @@ def write_contract_wrapper(
             else False
         )
         client = get_gl_client()
-        sim_config = None
-        if transaction_context:
-            try:
-                sim_config = SimConfig(**transaction_context)
-            except TypeError as e:
-                raise ValueError(
-                    f"Invalid transaction_context keys: {sorted(transaction_context.keys())}"
-                ) from e
+        sim_config = _sim_config(transaction_context)
         tx_hash = client.write_contract(
             address=self.address,
             function_name=method_name,
@@ -201,11 +209,11 @@ def write_contract_wrapper(
     def analyze_method(
         provider: str,
         model: str,
-        config: Optional[Dict[str, Any]] = None,
-        plugin: Optional[str] = None,
-        plugin_config: Optional[Dict[str, Any]] = None,
+        config: dict[str, Any] | None = None,
+        plugin: str | None = None,
+        plugin_config: dict[str, Any] | None = None,
         runs: int = 100,
-        genvm_datetime: Optional[str] = None,
+        genvm_datetime: str | None = None,
     ):
         """
         Analyze the contract method using StatsCollector.
@@ -253,15 +261,19 @@ class Contract:
     """
 
     address: str
-    account: Optional[LocalAccount] = None
-    _schema: Optional[Dict[str, Any]] = None
+    account: LocalAccount | None = None
+    _schema: Mapping[str, Any] | None = None
+
+    if TYPE_CHECKING:
+        # Schema methods are set per instance by _build_methods_from_schema
+        def __getattr__(self, name: str) -> SchemaMethod: ...
 
     @classmethod
     def new(
         cls,
         address: str,
-        schema: Dict[str, Any],
-        account: Optional[LocalAccount] = None,
+        schema: Mapping[str, Any],
+        account: LocalAccount | None = None,
     ) -> "Contract":
         """
         Build the methods from the schema.
@@ -294,9 +306,9 @@ class Contract:
         tx_hash: str,
         value: int = 0,
         wait_transaction_status: ProtocolTransactionStatus = ProtocolTransactionStatus.ACCEPTED,
-        wait_until: Optional[Literal["decided", "finalized"]] = None,
-        wait_interval: Optional[int] = None,
-        wait_retries: Optional[int] = None,
+        wait_until: Literal["decided", "finalized"] | None = None,
+        wait_interval: int | None = None,
+        wait_retries: int | None = None,
     ):
         """
         Appeal a transaction. Triggers re-execution through consensus.
@@ -324,7 +336,7 @@ class Contract:
         )
         client = get_gl_client()
         client.appeal_transaction(
-            transaction_id=tx_hash,
+            transaction_id=HexStr(tx_hash),
             account=self.account,
             value=value,
         )

@@ -1,7 +1,8 @@
+import json
+
 from gltest import get_contract_factory, get_validator_factory
 from gltest.assertions import tx_execution_succeeded
-from gltest.types import MockedLLMResponse
-import json
+from gltest.types import MockedLLMResponse, TransactionContext
 
 
 def test_wizard_of_coin():
@@ -38,7 +39,9 @@ def test_wizard_of_coin_mocked():
     )
 
     # Create transaction context once to avoid duplication
-    transaction_context = {"validators": [v.to_dict() for v in validators]}
+    transaction_context: TransactionContext = {
+        "validators": [v.to_dict() for v in validators]
+    }
 
     factory = get_contract_factory("WizardOfCoin")
     contract = factory.deploy(

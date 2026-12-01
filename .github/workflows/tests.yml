@@ -67,7 +67,7 @@ jobs:
           key: pre-commit-${{ runner.os }}-${{ hashFiles('.pre-commit-config.yaml', 'uv.lock') }}
 
       - name: Setup | Install Dependencies
-        run: uv sync --locked --group dev
+        run: uv sync --locked --extra sim --group dev
 
       - name: Check | Run Pre-commit Hooks
         run: uv run --locked pre-commit run --all-files --show-diff-on-failure

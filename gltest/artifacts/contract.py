@@ -1,11 +1,10 @@
 import ast
-from typing import Optional
-from dataclasses import dataclass
-from pathlib import Path
-from gltest_cli.config.general import get_general_config
 import io
 import zipfile
-from typing import Union
+from dataclasses import dataclass
+from pathlib import Path
+
+from gltest_cli.config.general import get_general_config
 
 
 @dataclass
@@ -13,9 +12,9 @@ class ContractDefinition:
     """Class that represents a contract definition from a contract file."""
 
     contract_name: str
-    contract_code: Union[str, bytes]
+    contract_code: str | bytes
     main_file_path: Path
-    runner_file_path: Optional[Path]
+    runner_file_path: Path | None
 
 
 def search_path_by_class_name(contracts_dir: Path, contract_name: str) -> Path:
@@ -30,7 +29,7 @@ def search_path_by_class_name(contracts_dir: Path, contract_name: str) -> Path:
             continue
         try:
             # Read the file content
-            with open(file_path, "r") as f:
+            with open(file_path) as f:
                 content = f.read()
             # Parse the content into an AST
             tree = ast.parse(content)
@@ -62,8 +61,8 @@ def search_path_by_class_name(contracts_dir: Path, contract_name: str) -> Path:
 
 def compute_contract_code(
     main_file_path: Path,
-    runner_file_path: Optional[Path] = None,
-) -> str:
+    runner_file_path: Path | None = None,
+) -> str | bytes:
     """Compute the contract code."""
     # Single file contract
     if runner_file_path is None:
@@ -88,7 +87,7 @@ def compute_contract_code(
 def _extract_contract_name_from_file(file_path: Path) -> str:
     """Extract contract name from a file by parsing the AST."""
     try:
-        with open(file_path, "r") as f:
+        with open(file_path) as f:
             content = f.read()
         tree = ast.parse(content)
 
@@ -145,7 +144,7 @@ def _create_contract_definition(
 
 def find_contract_definition_from_name(
     contract_name: str,
-) -> Optional[ContractDefinition]:
+) -> ContractDefinition:
     """
     Search in the contracts directory for a contract definition.
     """
@@ -159,7 +158,7 @@ def find_contract_definition_from_name(
 
 
 def find_contract_definition_from_path(
-    contract_file_path: Union[str, Path],
+    contract_file_path: str | Path,
 ) -> ContractDefinition:
     """
     Create a ContractDefinition from a given file path relative to the contracts directory.

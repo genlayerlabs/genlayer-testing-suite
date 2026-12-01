@@ -10,8 +10,8 @@ from __future__ import annotations
 
 import sys
 import types
-from dataclasses import dataclass, field
-from typing import Any, Generic, List, TypeVar
+from dataclasses import dataclass
+from typing import Any, TypeVar
 
 T = TypeVar("T")
 
@@ -42,20 +42,20 @@ class _VecDB:
         return cls
 
     def __init__(self):
-        self._entries: List[_VecDBEntry] = []
+        self._entries: list[_VecDBEntry] = []
 
     @property
-    def entries(self) -> List[_VecDBEntry]:
+    def entries(self) -> list[_VecDBEntry]:
         return self._entries
 
     @entries.setter
-    def entries(self, value: List[_VecDBEntry]) -> None:
+    def entries(self, value: list[_VecDBEntry]) -> None:
         self._entries = value
 
     def __getattr__(self, name: str):
         # Deserialized instances skip __init__; lazily init _entries
         if name == "_entries":
-            self._entries: List[_VecDBEntry] = []
+            self._entries: list[_VecDBEntry] = []
             return self._entries
         raise AttributeError(
             f"'{type(self).__name__}' object has no attribute '{name}'"
@@ -90,10 +90,10 @@ class _SentenceTransformer:
         self._dim = 384  # all-MiniLM-L6-v2 dimension
 
     def __call__(self, text: str) -> Any:
-        import numpy as np
-
         # Return deterministic pseudo-embedding based on text hash
         import hashlib
+
+        import numpy as np
 
         h = hashlib.sha256(text.encode()).digest()
         # Use hash bytes to seed a small array
@@ -107,9 +107,11 @@ def install_genvm_stubs() -> None:
     """Install stub modules for GenVM-only libraries into sys.modules."""
     # genlayer_embeddings
     mod = types.ModuleType("genlayer_embeddings")
-    mod.VecDB = _VecDB
-    mod.EuclideanDistanceSquared = _EuclideanDistanceSquared
-    mod.SentenceTransformer = _SentenceTransformer
+    mod.__dict__.update(
+        VecDB=_VecDB,
+        EuclideanDistanceSquared=_EuclideanDistanceSquared,
+        SentenceTransformer=_SentenceTransformer,
+    )
     sys.modules["genlayer_embeddings"] = mod
 
 

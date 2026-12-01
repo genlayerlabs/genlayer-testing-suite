@@ -1,3 +1,3 @@
-from .validator_factory import ValidatorFactory, Validator, get_validator_factory
+from .validator_factory import Validator, ValidatorFactory, get_validator_factory
 
-__all__ = ["ValidatorFactory", "Validator", "get_validator_factory"]
+__all__ = ["Validator", "ValidatorFactory", "get_validator_factory"]

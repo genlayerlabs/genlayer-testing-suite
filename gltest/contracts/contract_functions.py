@@ -1,9 +1,11 @@
+from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Callable, Optional, Dict, Any, Literal
+from typing import Any, Literal
+
 from gltest.types import (
     ProtocolTransactionStatus,
-    TransactionHashVariant,
     TransactionContext,
+    TransactionHashVariant,
 )
 
 
@@ -11,20 +13,22 @@ from gltest.types import (
 class ContractFunction:
     method_name: str
     read_only: bool
-    call_method: Optional[Callable] = None
-    analyze_method: Optional[Callable] = None
-    transact_method: Optional[Callable] = None
+    call_method: Callable | None = None
+    analyze_method: Callable | None = None
+    transact_method: Callable | None = None
 
     def call(
         self,
         transaction_hash_variant: TransactionHashVariant = TransactionHashVariant.LATEST_NONFINAL,
-        transaction_context: Optional[TransactionContext] = None,
+        transaction_context: TransactionContext | None = None,
         *,
         value: int = 0,
-        fees: Optional[Dict[str, Any]] = None,
-        fee_value: Optional[int] = None,
+        fees: dict[str, Any] | None = None,
+        fee_value: int | None = None,
     ):
         """Read a view method or preview a write on a simulation-capable chain."""
+        if self.call_method is None:
+            raise ValueError(f"Method {self.method_name!r} cannot be called")
         if self.read_only:
             if value != 0 or fees is not None or fee_value is not None:
                 raise ValueError("Value and fee options require a write method")
@@ -43,19 +47,19 @@ class ContractFunction:
     def transact(
         self,
         value: int = 0,
-        consensus_max_rotations: Optional[int] = None,
-        fees: Optional[Dict[str, Any]] = None,
-        fee_value: Optional[int] = None,
-        wait_until: Optional[Literal["decided", "finalized"]] = None,
+        consensus_max_rotations: int | None = None,
+        fees: dict[str, Any] | None = None,
+        fee_value: int | None = None,
+        wait_until: Literal["decided", "finalized"] | None = None,
         wait_transaction_status: ProtocolTransactionStatus = ProtocolTransactionStatus.ACCEPTED,
-        wait_interval: Optional[int] = None,
-        wait_retries: Optional[int] = None,
+        wait_interval: int | None = None,
+        wait_retries: int | None = None,
         wait_triggered_transactions: bool = False,
         wait_triggered_transactions_status: ProtocolTransactionStatus = ProtocolTransactionStatus.ACCEPTED,
-        transaction_context: Optional[TransactionContext] = None,
+        transaction_context: TransactionContext | None = None,
     ):
         """Executes a state-changing contract method through consensus. Returns the transaction receipt."""
-        if self.read_only:
+        if self.read_only or self.transact_method is None:
             raise ValueError("Cannot transact read-only method")
         return self.transact_method(
             value=value,
@@ -75,14 +79,14 @@ class ContractFunction:
         self,
         provider: str,
         model: str,
-        config: Optional[Dict[str, Any]] = None,
-        plugin: Optional[str] = None,
-        plugin_config: Optional[Dict[str, Any]] = None,
+        config: dict[str, Any] | None = None,
+        plugin: str | None = None,
+        plugin_config: dict[str, Any] | None = None,
         runs: int = 100,
-        genvm_datetime: Optional[str] = None,
+        genvm_datetime: str | None = None,
     ):
         """Runs statistical analysis of method behavior across multiple executions."""
-        if self.read_only:
+        if self.read_only or self.analyze_method is None:
             raise ValueError("Cannot analyze read-only method")
         return self.analyze_method(
             provider=provider,

@@ -121,4 +121,4 @@ def test_other_rpc_errors(monkeypatch, error, expected):
 def test_successful_responses_pass_through(monkeypatch):
     client = _client(monkeypatch, None)
     resp = client.provider.make_request("gen_call", [{}])
-    assert resp["error"] is None
+    assert "error" in resp and resp["error"] is None

@@ -1,10 +1,10 @@
 # v0.1.0
 # { "Depends": "py-genlayer:latest" }
 
-import genlayer as gl
-
 import json
 import typing
+
+import genlayer as gl
 
 
 class PredictionMarket(gl.contract.Contract):

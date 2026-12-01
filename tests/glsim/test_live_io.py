@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import sys
 from types import SimpleNamespace
+from typing import ClassVar
 
 from glsim.live_io import _normalize_local_runtime_url, create_web_handler
 
@@ -17,7 +18,7 @@ def test_create_web_handler_rewrites_docker_host_alias_for_httpx(monkeypatch):
 
     class _FakeResponse:
         status_code = 200
-        headers = {"content-type": "application/json"}
+        headers: ClassVar[dict[str, str]] = {"content-type": "application/json"}
         content = b'{"ok":true}'
 
     class _FakeClient:

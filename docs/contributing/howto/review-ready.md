@@ -10,20 +10,22 @@ What a change must satisfy before review, checked against the diff and shell
 
 ## Proof
 
-3. Run locally everything that can run locally: `uv lock --check`, `uv run pre-commit run --all-files` and
+3. Run locally everything that can run locally: `uv lock --check`, `uv run pre-commit run --all-files` (Black, ruff,
+   pyright and the repository checks, see [setup.md](setup.md#git-hooks)) and
    [what `Tests` runs](testing.md#what-tests-runs), plus the direct mode integration or example tests the change
    touches. Use CI only for what cannot run locally
-4. Map the diff to its tests and run all of them. A bug fix has a test that fails without it
+4. Fix ruff and pyright findings rather than suppressing them; a suppression names its rule and gives a reason
+5. Map the diff to its tests and run all of them. A bug fix has a test that fails without it
 
 Report a suite that did not run as unrun, never as passed
 
 ## The Artifact
 
-5. Read the whole diff, including `uv.lock`
-6. Leave no known defect, including false prose in comments, docstrings, `README.md` or docs
-7. Land documentation in the same PR: `README.md`, `docs/direct-runner.md` or `docs/studio-runner.md` for user-visible
+6. Read the whole diff, including `uv.lock`
+7. Leave no known defect, including false prose in comments, docstrings, `README.md` or docs
+8. Land documentation in the same PR: `README.md`, `docs/direct-runner.md` or `docs/studio-runner.md` for user-visible
    behavior, `docs/contributing/` for workflows
-8. Public API, fixture and CLI changes are additive on a line that already shipped a final; anything else waits for the
+9. Public API, fixture and CLI changes are additive on a line that already shipped a final; anything else waits for the
    next line, see [committing.md](committing.md)
 
 An open PR with green checks completes the list. `E2E Tests`, approval and landing do not, see [pr.md](pr.md)

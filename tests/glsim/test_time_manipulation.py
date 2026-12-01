@@ -3,9 +3,10 @@
 Anvil-style cumulative time offset for glsim.
 """
 
-import pytest
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
+
+import pytest
 
 TIME_CONTRACT = str(
     Path(__file__).parent.parent / "examples" / "contracts" / "simple_time_contract.py"
@@ -14,8 +15,9 @@ TIME_CONTRACT = str(
 
 @pytest.fixture
 def client():
-    from glsim.server import create_app
     from starlette.testclient import TestClient
+
+    from glsim.server import create_app
 
     app = create_app(num_validators=1, verbose=True)
     with TestClient(app) as c:
@@ -52,7 +54,7 @@ class TestSimIncreaseTime:
         """Response includes the effective datetime."""
         data = _rpc(client, "sim_increaseTime", [86400])
         effective = datetime.fromisoformat(data["result"]["effective_datetime"])
-        expected = datetime.now(timezone.utc) + timedelta(days=1)
+        expected = datetime.now(UTC) + timedelta(days=1)
         # Within 5 seconds tolerance
         assert abs((effective - expected).total_seconds()) < 5
 
@@ -67,7 +69,7 @@ class TestSimSetTime:
 
     def test_set_future(self, client):
         """Set time to a specific future datetime."""
-        target = (datetime.now(timezone.utc) + timedelta(days=7)).isoformat()
+        target = (datetime.now(UTC) + timedelta(days=7)).isoformat()
         data = _rpc(client, "sim_setTime", [target])
         assert "result" in data
         effective = datetime.fromisoformat(data["result"]["effective_datetime"])
@@ -76,14 +78,14 @@ class TestSimSetTime:
 
     def test_set_past(self, client):
         """Set time to a past datetime (negative offset)."""
-        target = (datetime.now(timezone.utc) - timedelta(days=3)).isoformat()
+        target = (datetime.now(UTC) - timedelta(days=3)).isoformat()
         data = _rpc(client, "sim_setTime", [target])
         assert data["result"]["total_offset_seconds"] < 0
 
     def test_overrides_increase(self, client):
         """sim_setTime replaces any existing offset from sim_increaseTime."""
         _rpc(client, "sim_increaseTime", [99999])
-        target = (datetime.now(timezone.utc) + timedelta(hours=1)).isoformat()
+        target = (datetime.now(UTC) + timedelta(hours=1)).isoformat()
         data = _rpc(client, "sim_setTime", [target])
         # Should be ~3600, not ~103599
         assert abs(data["result"]["total_offset_seconds"] - 3600) < 5
@@ -110,7 +112,7 @@ class TestTimeAffectsContracts:
     def test_contract_sees_warped_time(self, client):
         """Deploy a time-dependent contract and verify time offset affects it."""
         # Deploy with start date 10 days ago
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         start_date = (now - timedelta(days=10)).isoformat()
         deploy = _rpc(
             client,
