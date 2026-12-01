@@ -1204,3 +1204,34 @@ def test_sim_config_mock_web_response(client):
     )
     decoded = calldata.decode(bytes.fromhex(gen_resp["result"]))
     assert decoded == "mocked_data"
+
+
+def test_sim_estimate_transaction_fees_does_not_persist_the_write(client):
+    addr = _deploy_simple(client, "before")
+    call_bytes = calldata.encode(
+        {"method": "update_storage", "args": ["simulated"], "kwargs": {}}
+    )
+    request = {
+        "to": addr,
+        "from": "0x1111111111111111111111111111111111111111",
+        "data": serialize([call_bytes, b"\x00"]),
+    }
+    assert "result" in _rpc(client, "sim_estimateTransactionFees", [request])
+
+    read = _rpc(client, "sim_read", {"to": addr, "method": "get_storage"})
+    assert read["result"]["result"] == "before"
+
+
+def test_sim_restore_snapshot_reverts_contract_storage(client):
+    addr = _deploy_simple(client, "before")
+    snapshot_id = _rpc(client, "sim_createSnapshot")["result"]
+    updated = _rpc(
+        client,
+        "sim_call",
+        {"to": addr, "method": "update_storage", "args": ["after"]},
+    )
+    assert "result" in updated, updated
+
+    assert "result" in _rpc(client, "sim_restoreSnapshot", [snapshot_id])
+    read = _rpc(client, "sim_read", {"to": addr, "method": "get_storage"})
+    assert read["result"]["result"] == "before"

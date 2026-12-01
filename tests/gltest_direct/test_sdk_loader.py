@@ -1,6 +1,9 @@
 """Unit tests for direct-runner GenVM version and artifact resolution."""
 
+import io
 import json
+import sys
+import tarfile
 import urllib.error
 import zipfile
 from email.message import Message
@@ -435,3 +438,66 @@ class TestExtractLocalRunner:
         assert not (
             cache / "extracted" / "local" / "py-genlayer" / "escape.py"
         ).exists()
+
+
+class TestSetupSdkPaths:
+    def test_loads_protobuf_from_embeddings_manifest(self, monkeypatch, tmp_path):
+        contract = tmp_path / "contract.py"
+        contract.write_text(
+            '# {"Depends": "py-lib-genlayer-embeddings:embedhash"}\n',
+            encoding="utf-8",
+        )
+        directories = {
+            runner_type: tmp_path / runner_type
+            for runner_type in (
+                sdk_loader.RUNNER_TYPE,
+                sdk_loader.STD_LIB_TYPE,
+                sdk_loader.EMBEDDINGS_TYPE,
+                sdk_loader.PROTOBUF_TYPE,
+            )
+        }
+        for path in directories.values():
+            path.mkdir()
+        manifests = {
+            directories[sdk_loader.RUNNER_TYPE]: {sdk_loader.STD_LIB_TYPE: "stdhash"},
+            directories[sdk_loader.EMBEDDINGS_TYPE]: {
+                sdk_loader.PROTOBUF_TYPE: "protohash"
+            },
+        }
+
+        def fake_extract(_tarball, runner_type, runner_hash=None, version=None):
+            return directories[runner_type]
+
+        monkeypatch.setenv("GENVM_PREBUILT_DIR", str(tmp_path / "prebuilt"))
+        monkeypatch.setattr(sdk_loader, "extract_runner", fake_extract)
+        monkeypatch.setattr(
+            sdk_loader, "parse_runner_manifest", lambda path: manifests.get(path, {})
+        )
+        monkeypatch.setattr(sys, "path", list(sys.path))
+
+        added = sdk_loader.setup_sdk_paths(contract)
+
+        assert directories[sdk_loader.PROTOBUF_TYPE] in added
+
+
+class TestExtractReleaseTree:
+    def test_replaces_an_incomplete_cached_extraction(self, monkeypatch, tmp_path):
+        monkeypatch.setattr(sdk_loader, "TREE_CACHE_DIR", tmp_path / "trees")
+        version = "v0.6.0"
+        stale_tree = tmp_path / "trees" / version
+        stale_tree.mkdir(parents=True)
+        (stale_tree / "partial-download").write_text("incomplete", encoding="utf-8")
+
+        tarball = tmp_path / "bundle.tar.xz"
+        payload = b"complete"
+        with tarfile.open(tarball, "w:xz") as archive:
+            info = tarfile.TarInfo("payload")
+            info.size = len(payload)
+            archive.addfile(info, io.BytesIO(payload))
+
+        tree = sdk_loader._extract_release_tree(tarball, version)
+
+        assert tree == stale_tree
+        assert (tree / ".extracted").is_file()
+        assert (tree / "payload").read_bytes() == payload
+        assert not (tree / "partial-download").exists()
