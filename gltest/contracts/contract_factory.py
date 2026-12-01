@@ -8,7 +8,6 @@ from eth_typing import (
     Address,
     ChecksumAddress,
 )
-from genlayer_py.types import SimConfig
 
 from gltest.artifacts import (
     find_contract_definition_from_name,
@@ -32,7 +31,7 @@ from gltest.types import (
 from gltest.utils import extract_contract_address
 from gltest_cli.config.general import get_general_config
 
-from .contract import Contract
+from .contract import Contract, _sim_config
 from .wait import wait_for_transaction_receipt, wait_until_from_status
 
 
@@ -216,14 +215,7 @@ class ContractFactory:
 
         client = get_gl_client()
         try:
-            sim_config = None
-            if transaction_context:
-                try:
-                    sim_config = SimConfig(**transaction_context)
-                except TypeError as e:
-                    raise ValueError(
-                        f"Invalid transaction_context keys: {sorted(transaction_context.keys())}"
-                    ) from e
+            sim_config = _sim_config(transaction_context)
             tx_hash = client.deploy_contract(
                 code=self.contract_code,
                 args=args,

@@ -3,7 +3,7 @@ import inspect
 import types
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Any, Literal
+from typing import Any, Literal, cast
 
 from eth_account.signers.local import LocalAccount
 from genlayer_py.abi import calldata
@@ -42,6 +42,16 @@ def _fee_kwargs(
     return {"fees": _fees_with_value(fees, fee_value)}
 
 
+def _sim_config(transaction_context: TransactionContext | None) -> SimConfig | None:
+    if not transaction_context:
+        return None
+    unknown = transaction_context.keys() - SimConfig.__annotations__.keys()
+    if unknown:
+        raise ValueError(f"Invalid transaction_context keys: {sorted(unknown)}")
+    # SimConfig marks every key required, but only the keys the caller set are sent
+    return cast(SimConfig, dict(transaction_context))
+
+
 def read_contract_wrapper(
     self,
     method_name: str,
@@ -56,21 +66,13 @@ def read_contract_wrapper(
         transaction_context: TransactionContext | None = None,
     ):
         client = get_gl_client()
-        sim_config = None
-        if transaction_context:
-            try:
-                sim_config = SimConfig(**transaction_context)
-            except TypeError as e:
-                raise ValueError(
-                    f"Invalid transaction_context keys: {sorted(transaction_context.keys())}"
-                ) from e
         return client.read_contract(
             address=self.address,
             function_name=method_name,
             account=self.account,
             args=args,
             transaction_hash_variant=transaction_hash_variant,
-            sim_config=sim_config,
+            sim_config=_sim_config(transaction_context),
         )
 
     return ContractFunction(
@@ -120,9 +122,7 @@ def write_contract_wrapper(
             value=value,
             **_fee_kwargs(client.simulate_write_contract, fees, fee_value),
             transaction_hash_variant=transaction_hash_variant,
-            sim_config=(
-                SimConfig(**transaction_context) if transaction_context else None
-            ),
+            sim_config=_sim_config(transaction_context),
         )
         return _decode_simulation_result(receipt)
 
@@ -159,14 +159,7 @@ def write_contract_wrapper(
             else False
         )
         client = get_gl_client()
-        sim_config = None
-        if transaction_context:
-            try:
-                sim_config = SimConfig(**transaction_context)
-            except TypeError as e:
-                raise ValueError(
-                    f"Invalid transaction_context keys: {sorted(transaction_context.keys())}"
-                ) from e
+        sim_config = _sim_config(transaction_context)
         tx_hash = client.write_contract(
             address=self.address,
             function_name=method_name,
