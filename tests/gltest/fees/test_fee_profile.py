@@ -116,9 +116,7 @@ def test_collector_records_max_and_applies_headroom_with_big_int():
     collector.record_deploy(fee_receipt(101, 10))
     collector.record_method("create_bet", fee_receipt(big_value, 0))
 
-    profile = collector.build_profile(
-        network="localnet", headroom=1.25, chain_id=61127
-    )
+    profile = collector.build_profile(network="localnet", headroom=1.25, chain_id=61127)
 
     assert profile["version"] == 1
     assert profile["network"] == "localnet"

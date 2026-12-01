@@ -17,7 +17,12 @@ Usage:
 """
 
 from .vm import VMContext
-from .loader import deploy_contract, load_contract_class, create_address, create_test_addresses
+from .loader import (
+    deploy_contract,
+    load_contract_class,
+    create_address,
+    create_test_addresses,
+)
 from .wasi_mock import ContractRollback, MockNotFoundError
 
 __all__ = [

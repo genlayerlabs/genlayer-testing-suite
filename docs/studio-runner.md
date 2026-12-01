@@ -113,8 +113,8 @@ environment: .env  # File containing private keys and secrets
 | `localnet` | Auto-generated | Local Docker deployment (chain 61127) |
 | `studio_devnet` | Auto-generated | Hosted release preview (chain 61997) |
 | `studionet` | Auto-generated | Stable GenLayer Studio cloud (chain 61999) |
-| `testnet_bradbury` | Must be configured | Public testnet, Bradbury Phase 3 |
-| `testnet_clarke` | Must be configured | Public testnet, Clarke |
+| `testnet_bradbury` | Must be configured | Public testnet, Bradbury Phase 3 (chain 4221) |
+| `testnet_clarke` | Must be configured | Public testnet, Clarke (chain 4221) |
 
 **Network configuration fields:**
 
@@ -246,6 +246,21 @@ receipt = factory.deploy_contract_tx(
 assert tx_execution_succeeded(receipt)
 contract_address = extract_contract_address(receipt)
 ```
+
+### Multi-File Contracts
+
+A contract split over several files is a directory whose `__init__.py` defines the contract class, next to a GenVM
+`runner.json` manifest. Every other file in the directory is packed with it, readable by the contract under `/contract/`:
+
+```text
+contracts/multi_file_contract/
+├── __init__.py   # class MultiFileContract(gl.contract.Contract)
+├── other.py
+└── runner.json   # { "Depends": "py-genlayer-multi:latest" }
+```
+
+`get_contract_factory("MultiFileContract")` finds it by class name like any other contract. See
+`tests/examples/contracts/multi_file_contract/`
 
 ## Read Methods
 

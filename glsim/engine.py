@@ -28,7 +28,11 @@ from gltest.direct.loader import (
     _allocate_contract,
     _patch_run_nondet_for_direct_mode,
 )
-from gltest.direct.sdk_compat import import_address, import_calldata, sync_message_context
+from gltest.direct.sdk_compat import (
+    import_address,
+    import_calldata,
+    sync_message_context,
+)
 
 from .state import StateStore
 from .tx_decoder import decode_calldata_bytes, encode_calldata_result
@@ -115,7 +119,9 @@ class SimEngine:
             "state_gl_to_hash": dict(self.state._gl_to_hash),
             "state_eth_hash_to_hash": dict(self.state._eth_hash_to_hash),
             "instances_keys": set(self._instances.keys()),
-            "storages": {key: manager.snapshot() for key, manager in self._storages.items()},
+            "storages": {
+                key: manager.snapshot() for key, manager in self._storages.items()
+            },
             "classes_keys": set(self._classes.keys()),
             "state_time_offset": self.state._time_offset_seconds,
             "post_queue": copy.deepcopy(self._post_queue),
@@ -192,7 +198,9 @@ class SimEngine:
         self.vm._contract_address = addr_bytes
 
         if sender:
-            self.vm.sender = bytes.fromhex(sender[2:]) if sender.startswith("0x") else sender
+            self.vm.sender = (
+                bytes.fromhex(sender[2:]) if sender.startswith("0x") else sender
+            )
 
         self._install_live_handlers()
         self._ensure_direct_mode_runtime_patches()
@@ -230,7 +238,9 @@ class SimEngine:
         if contract_cls is None:
             contract_cls = type(instance)
             for cls in type(instance).__mro__:
-                if hasattr(cls, '__annotations__') and cls.__module__.startswith("_contract_"):
+                if hasattr(cls, "__annotations__") and cls.__module__.startswith(
+                    "_contract_"
+                ):
                     contract_cls = cls
                     break
         self._classes[addr_key] = contract_cls
@@ -266,7 +276,9 @@ class SimEngine:
             raise ValueError(f"No contract deployed at {contract_address}")
 
         if sender:
-            self.vm.sender = bytes.fromhex(sender[2:]) if sender.startswith("0x") else sender
+            self.vm.sender = (
+                bytes.fromhex(sender[2:]) if sender.startswith("0x") else sender
+            )
 
         self._install_live_handlers()
         self._ensure_direct_mode_runtime_patches()
@@ -308,12 +320,16 @@ class SimEngine:
         try:
             while self._post_queue:
                 msg = self._post_queue.pop(0)
-                print(f"[PostMessage DRAIN] executing {msg['method']} on {msg['address']} (sender={msg.get('sender')})")
+                print(
+                    f"[PostMessage DRAIN] executing {msg['method']} on {msg['address']} (sender={msg.get('sender')})"
+                )
                 try:
                     self.call_method(
-                        msg['address'], msg['method'],
-                        msg.get('args', []), msg.get('kwargs', {}),
-                        sender=msg.get('sender'),
+                        msg["address"],
+                        msg["method"],
+                        msg.get("args", []),
+                        msg.get("kwargs", {}),
+                        sender=msg.get("sender"),
                     )
                     print(f"[PostMessage DRAIN] {msg['method']} completed OK")
                 except Exception as e:
@@ -361,13 +377,17 @@ class SimEngine:
 
             ret_type = "any"
             if sig.return_annotation != inspect.Signature.empty:
-                ret_type = getattr(sig.return_annotation, "__name__", str(sig.return_annotation))
+                ret_type = getattr(
+                    sig.return_annotation, "__name__", str(sig.return_annotation)
+                )
 
-            methods.append({
-                "name": name,
-                "params": params,
-                "return_type": ret_type,
-            })
+            methods.append(
+                {
+                    "name": name,
+                    "params": params,
+                    "return_type": ret_type,
+                }
+            )
 
         return {"class_name": cls.__name__, "methods": methods}
 
@@ -404,7 +424,7 @@ class SimEngine:
 
     def _unpack_contract_code(self, code_bytes: bytes, code_hash: str) -> str:
         """Write contract code to temp path. Unpacks ZIP packages to directory."""
-        if code_bytes[:2] == b'PK':
+        if code_bytes[:2] == b"PK":
             # ZIP package — extract to temp dir
             extract_dir = Path(tempfile.gettempdir()) / f"glsim_pkg_{code_hash}"
             if not extract_dir.exists():
@@ -425,7 +445,9 @@ class SimEngine:
             return str(entry)
         else:
             # Single .py file
-            tmp_path = str(Path(tempfile.gettempdir()) / f"glsim_contract_{code_hash}.py")
+            tmp_path = str(
+                Path(tempfile.gettempdir()) / f"glsim_contract_{code_hash}.py"
+            )
             Path(tmp_path).write_bytes(code_bytes)
             return tmp_path
 
@@ -478,7 +500,9 @@ class SimEngine:
         contract = self.state.get_contract(contract_address)
         if contract is not None:
             try:
-                return self.get_sdk_schema_for_code(Path(contract.code_path).read_bytes())
+                return self.get_sdk_schema_for_code(
+                    Path(contract.code_path).read_bytes()
+                )
             except OSError:
                 pass
 
@@ -512,6 +536,7 @@ class SimEngine:
 
         # Load the class without deploying
         from gltest.direct.loader import load_contract_class
+
         self._reset_contract_registry()
         vm = VMContext()
         with vm.activate():
@@ -542,7 +567,9 @@ class SimEngine:
                         continue
                     ptype = "any"
                     if param.annotation != inspect.Parameter.empty:
-                        ptype = getattr(param.annotation, "__name__", str(param.annotation))
+                        ptype = getattr(
+                            param.annotation, "__name__", str(param.annotation)
+                        )
                     if param.default != inspect.Parameter.empty:
                         ctor_kwparams[pname] = ptype
                     else:
@@ -582,7 +609,9 @@ class SimEngine:
 
             ret_type = "any"
             if sig.return_annotation != inspect.Signature.empty:
-                ret_type = getattr(sig.return_annotation, "__name__", str(sig.return_annotation))
+                ret_type = getattr(
+                    sig.return_annotation, "__name__", str(sig.return_annotation)
+                )
 
             readonly = getattr(obj, "__gl_readonly__", False)
 
@@ -691,11 +720,11 @@ class SimEngine:
         Address = import_address()
         self._ensure_direct_mode_runtime_patches()
 
-        code = data.get('code', b'')
-        calldata_obj = data.get('calldata', {})
-        args = calldata_obj.get('args', [])
-        kwargs = calldata_obj.get('kwargs', {})
-        salt_nonce = int(data.get('salt_nonce', 0) or 0)
+        code = data.get("code", b"")
+        calldata_obj = data.get("calldata", {})
+        args = calldata_obj.get("args", [])
+        kwargs = calldata_obj.get("kwargs", {})
+        salt_nonce = int(data.get("salt_nonce", 0) or 0)
 
         # Write code to temp file (handles ZIP packages too)
         code_hash = hashlib.sha256(code).hexdigest()[:16]
@@ -704,7 +733,11 @@ class SimEngine:
         # Generate child address:
         # - deterministic create2-style when salt_nonce != 0
         # - nonce-based otherwise
-        deployer = "0x" + vm._contract_address.hex() if isinstance(vm._contract_address, bytes) else str(vm._contract_address)
+        deployer = (
+            "0x" + vm._contract_address.hex()
+            if isinstance(vm._contract_address, bytes)
+            else str(vm._contract_address)
+        )
         if salt_nonce != 0:
             child_addr = self._salted_address(
                 vm, bytes.fromhex(deployer[2:]), salt_nonce
@@ -760,7 +793,9 @@ class SimEngine:
             # Cache the class
             contract_cls = type(instance)
             for cls in type(instance).__mro__:
-                if hasattr(cls, '__annotations__') and cls.__module__.startswith("_contract_"):
+                if hasattr(cls, "__annotations__") and cls.__module__.startswith(
+                    "_contract_"
+                ):
                     contract_cls = cls
                     break
             self._classes[addr_key] = contract_cls
@@ -770,10 +805,12 @@ class SimEngine:
             # Register in state
             schema = self._extract_schema(contract_cls)
             self.state.register_contract(child_addr, str(path), instance, schema)
-            self._captured_triggered_ops.append({
-                "type": "deploy",
-                "address": child_addr,
-            })
+            self._captured_triggered_ops.append(
+                {
+                    "type": "deploy",
+                    "address": child_addr,
+                }
+            )
 
         finally:
             # Restore parent context
@@ -791,11 +828,11 @@ class SimEngine:
         Address = import_address()
         self._ensure_direct_mode_runtime_patches()
 
-        address = data.get('address')
-        calldata_obj = data.get('calldata', {})
-        method_name = calldata_obj.get('method')
-        args = calldata_obj.get('args', [])
-        kwargs = calldata_obj.get('kwargs', {})
+        address = data.get("address")
+        calldata_obj = data.get("calldata", {})
+        method_name = calldata_obj.get("method")
+        args = calldata_obj.get("args", [])
+        kwargs = calldata_obj.get("kwargs", {})
 
         # Normalize address
         if isinstance(address, Address):
@@ -809,8 +846,10 @@ class SimEngine:
         instance = self._instances.get(addr_key)
         if instance is None:
             error_msg = f"Contract not found at {addr_key}"
-            print(f"[cross-contract] MISS: {addr_key} not in _instances ({list(self._instances.keys())})")
-            return bytes([1]) + error_msg.encode('utf-8')
+            print(
+                f"[cross-contract] MISS: {addr_key} not in _instances ({list(self._instances.keys())})"
+            )
+            return bytes([1]) + error_msg.encode("utf-8")
 
         # Save parent context
         parent_storage = vm._storage
@@ -833,12 +872,14 @@ class SimEngine:
             method = getattr(instance, method_name)
             result = method(*args, **kwargs)
             encoded = calldata.encode(result)
-            print(f"[cross-contract] {addr_key}.{method_name}() → OK (result type={type(result).__name__})")
+            print(
+                f"[cross-contract] {addr_key}.{method_name}() → OK (result type={type(result).__name__})"
+            )
             return bytes([0]) + encoded  # ResultCode.RETURN = success
         except Exception as e:
             error_msg = str(e)
             print(f"[cross-contract] {addr_key}.{method_name}() → ERROR: {error_msg}")
-            return bytes([1]) + error_msg.encode('utf-8')
+            return bytes([1]) + error_msg.encode("utf-8")
         finally:
             vm._storage = parent_storage
             vm._contract_address = parent_contract_address
@@ -848,11 +889,11 @@ class SimEngine:
         """Handle gl.contract.get_at().emit().method() — enqueue for after current call."""
         Address = import_address()
 
-        address = data.get('address')
-        calldata_obj = data.get('calldata', {})
-        method_name = calldata_obj.get('', calldata_obj.get('method'))
-        args = calldata_obj.get('args', [])
-        kwargs = calldata_obj.get('kwargs', {})
+        address = data.get("address")
+        calldata_obj = data.get("calldata", {})
+        method_name = calldata_obj.get("", calldata_obj.get("method"))
+        args = calldata_obj.get("args", [])
+        kwargs = calldata_obj.get("kwargs", {})
         print(f"[PostMessage] enqueueing {method_name} to {address}")
 
         if isinstance(address, Address):
@@ -864,25 +905,35 @@ class SimEngine:
 
         if method_name and self._instances.get(addr_key) is not None:
             sender = vm._contract_address
-            self._post_queue.append({
-                'address': addr_key,
-                'method': method_name,
-                'args': args,
-                'kwargs': kwargs,
-                'sender': "0x" + sender.hex() if isinstance(sender, bytes) else str(sender),
-            })
-            self._captured_triggered_ops.append({
-                "type": "post",
-                "address": addr_key,
-                "method": method_name,
-            })
+            self._post_queue.append(
+                {
+                    "address": addr_key,
+                    "method": method_name,
+                    "args": args,
+                    "kwargs": kwargs,
+                    "sender": (
+                        "0x" + sender.hex()
+                        if isinstance(sender, bytes)
+                        else str(sender)
+                    ),
+                }
+            )
+            self._captured_triggered_ops.append(
+                {
+                    "type": "post",
+                    "address": addr_key,
+                    "method": method_name,
+                }
+            )
 
-        return {'ok': None}
+        return {"ok": None}
 
     @staticmethod
-    def _swap_message_context(vm: Any, sender: Any, contract_address: Any) -> Optional[Dict]:
+    def _swap_message_context(
+        vm: Any, sender: Any, contract_address: Any
+    ) -> Optional[Dict]:
         """Swap genlayer.message for cross-contract calls. Returns saved state."""
-        message = sys.modules.get('genlayer.message')
+        message = sys.modules.get("genlayer.message")
         if message is None:
             return None
         try:
@@ -916,7 +967,7 @@ class SimEngine:
     @staticmethod
     def _set_message_context(contract_address: Any, sender: Any) -> None:
         """Set genlayer.message for top-level calls (call_method / deploy)."""
-        if 'genlayer.message' not in sys.modules:
+        if "genlayer.message" not in sys.modules:
             return
         try:
             Address = import_address()
@@ -938,7 +989,7 @@ class SimEngine:
         """Restore genlayer.message after cross-contract call."""
         if saved is None:
             return
-        if sys.modules.get('genlayer.message') is None:
+        if sys.modules.get("genlayer.message") is None:
             return
         sync_message_context(**saved)
 
@@ -955,7 +1006,7 @@ class SimEngine:
             import cloudpickle
         except ImportError:
             return
-        if hasattr(cloudpickle, '_glsim_direct_registry'):
+        if hasattr(cloudpickle, "_glsim_direct_registry"):
             return  # already installed
 
         cloudpickle._glsim_direct_registry = {}
@@ -964,19 +1015,21 @@ class SimEngine:
 
         def _bypass_dumps(obj, protocol=None, buffer_callback=None):
             try:
-                return _original_dumps(obj, protocol=protocol, buffer_callback=buffer_callback)
+                return _original_dumps(
+                    obj, protocol=protocol, buffer_callback=buffer_callback
+                )
             except Exception:
                 cloudpickle._glsim_direct_counter += 1
                 key = cloudpickle._glsim_direct_counter
                 cloudpickle._glsim_direct_registry[key] = obj
-                return b'__GLSIM_DIRECT__' + struct.pack('!Q', key)
+                return b"__GLSIM_DIRECT__" + struct.pack("!Q", key)
 
         cloudpickle.dumps = _bypass_dumps
 
     @staticmethod
     def _sync_message_contract_address(addr_bytes: bytes) -> None:
         """Update genlayer.message.contract_address to match vm._contract_address."""
-        if 'genlayer.message' not in sys.modules:
+        if "genlayer.message" not in sys.modules:
             return
         try:
             Address = import_address()

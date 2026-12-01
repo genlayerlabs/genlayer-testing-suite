@@ -85,9 +85,6 @@ coverage.xml
 *.cover
 .hypothesis/
 
-# pyenv
-.python-version
-
 # mypy
 .mypy_cache/
 .dmypy.json
@@ -100,4 +97,4 @@ dmypy.json
 .pytype/
 
 # Cython debug symbols
-cython_debug/ 
+cython_debug/

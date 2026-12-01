@@ -7,7 +7,6 @@ Tests deploying actual contracts using the pytest fixtures.
 import pytest
 from pathlib import Path
 
-
 CONTRACTS_DIR = Path(__file__).parent.parent / "examples" / "contracts"
 
 
@@ -16,10 +15,7 @@ class TestContractDeployment:
 
     def test_deploy_storage_contract(self, direct_vm, direct_deploy):
         """Can deploy and interact with Storage contract."""
-        storage = direct_deploy(
-            str(CONTRACTS_DIR / "storage.py"),
-            "initial value"
-        )
+        storage = direct_deploy(str(CONTRACTS_DIR / "storage.py"), "initial value")
 
         # Read initial value
         assert storage.get_storage() == "initial value"
@@ -53,6 +49,7 @@ class TestContractDeployment:
 
         # Re-create addresses after deploy (genlayer now loaded, returns Address objects)
         from gltest.direct.loader import create_address
+
         alice = create_address("alice")
         bob = create_address("bob")
 
@@ -93,6 +90,7 @@ class TestContractDeployment:
 
         # Re-create addresses after deploy (genlayer now loaded)
         from gltest.direct.loader import create_address
+
         alice = create_address("alice")
         bob = create_address("bob")
 
@@ -123,6 +121,7 @@ class TestAddressFixtures:
     def test_owner_is_default_sender(self, direct_owner, direct_vm):
         """direct_owner matches default VM sender."""
         from gltest.direct.loader import create_address
+
         default = create_address("default_sender")
         assert direct_owner == default
 

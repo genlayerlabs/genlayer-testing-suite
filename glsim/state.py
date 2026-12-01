@@ -175,12 +175,14 @@ class StateStore:
 
     def set_time(self, iso_datetime: str) -> int:
         """Set offset so effective time equals the given datetime. Returns offset."""
-        target = datetime.fromisoformat(iso_datetime.replace('Z', '+00:00'))
+        target = datetime.fromisoformat(iso_datetime.replace("Z", "+00:00"))
         now = datetime.now(timezone.utc)
         self._time_offset_seconds = int((target - now).total_seconds())
         return self._time_offset_seconds
 
     def get_effective_datetime(self) -> str:
         """Get current effective datetime (wall clock + offset) as ISO string."""
-        effective = datetime.now(timezone.utc) + timedelta(seconds=self._time_offset_seconds)
+        effective = datetime.now(timezone.utc) + timedelta(
+            seconds=self._time_offset_seconds
+        )
         return effective.isoformat()

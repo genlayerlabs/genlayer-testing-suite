@@ -6,14 +6,22 @@ import os
 import re
 import sys
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
 
 
 def clean_readme(content):
     lines = content.split("\n")
-    lines = [l for l in lines if not re.match(r'^\[!\[.*\]\(https://(img\.shields\.io|dcbadge|badge\.fury)', l)]
+    lines = [
+        l
+        for l in lines
+        if not re.match(
+            r"^\[!\[.*\]\(https://(img\.shields\.io|dcbadge|badge\.fury)", l
+        )
+    ]
     content = "\n".join(lines)
-    content = re.sub(r'(## )\S*[\U0001F000-\U0001FFFF\u2600-\u27BF\u200d]+\s*', r'\1', content)
+    content = re.sub(
+        r"(## )\S*[\U0001F000-\U0001FFFF\u2600-\u27BF\u200d]+\s*", r"\1", content
+    )
     return content
 
 
@@ -23,7 +31,12 @@ def format_type(annotation):
     name = getattr(annotation, "__name__", None)
     if name:
         return name
-    return str(annotation).replace("typing.", "").replace("ForwardRef('", "").replace("')", "")
+    return (
+        str(annotation)
+        .replace("typing.", "")
+        .replace("ForwardRef('", "")
+        .replace("')", "")
+    )
 
 
 def generate_method_doc(name, method, prefix=""):
@@ -60,7 +73,9 @@ def generate_method_doc(name, method, prefix=""):
             req_str = "Yes" if required else "No"
             type_display = f"`{type_str}`" if type_str else ""
             default_display = f"`{default.strip(' = ')}`" if default else ""
-            lines.append(f"| `{pname}` | {type_display} | {req_str} | {default_display} |")
+            lines.append(
+                f"| `{pname}` | {type_display} | {req_str} | {default_display} |"
+            )
         lines.append("")
 
     ret = format_type(sig.return_annotation)
@@ -82,11 +97,13 @@ def generate_class_doc(cls, method_names, prefix=""):
 
 
 def main():
-    output_dir = os.path.join(os.path.dirname(__file__), "..", "docs", "api-references")
+    output_dir = os.path.join(
+        os.path.dirname(__file__), "..", "..", "docs", "api-references"
+    )
     os.makedirs(output_dir, exist_ok=True)
 
     # === index.md (copy README as overview page) ===
-    readme_path = os.path.join(os.path.dirname(__file__), "..", "README.md")
+    readme_path = os.path.join(os.path.dirname(__file__), "..", "..", "README.md")
     readme_content = clean_readme(open(readme_path).read())
     with open(os.path.join(output_dir, "index.md"), "w") as f:
         f.write(readme_content)
@@ -108,6 +125,7 @@ def main():
         ("get_validator_factory", "gltest"),
     ]
     import gltest
+
     for name, mod in setup_fns:
         fn = getattr(gltest, name, None)
         if fn:
@@ -127,9 +145,15 @@ def main():
 
     # Validators
     from gltest.validators import ValidatorFactory, Validator
+
     integration += generate_class_doc(
         ValidatorFactory,
-        ["create_validator", "batch_create_validators", "create_mock_validator", "batch_create_mock_validators"],
+        [
+            "create_validator",
+            "batch_create_validators",
+            "create_mock_validator",
+            "batch_create_mock_validators",
+        ],
         "validator_factory.",
     )
     integration += generate_class_doc(
@@ -143,7 +167,12 @@ def main():
 
     # === direct.md ===
     from gltest.direct import VMContext
-    from gltest.direct.loader import deploy_contract, load_contract_class, create_address, create_test_addresses
+    from gltest.direct.loader import (
+        deploy_contract,
+        load_contract_class,
+        create_address,
+        create_test_addresses,
+    )
 
     direct = "# Direct Mode Testing\n\n"
     direct += "Run contracts directly in Python without a network. Provides Foundry-style cheatcodes for fast test execution.\n\n"
@@ -160,10 +189,20 @@ def main():
     direct += generate_class_doc(
         VMContext,
         [
-            "activate", "warp", "deal", "snapshot", "revert",
-            "mock_web", "mock_llm", "clear_mocks",
-            "prank", "startPrank", "stopPrank", "expect_revert",
-            "run_validator", "clear_validators",
+            "activate",
+            "warp",
+            "deal",
+            "snapshot",
+            "revert",
+            "mock_web",
+            "mock_llm",
+            "clear_mocks",
+            "prank",
+            "startPrank",
+            "stopPrank",
+            "expect_revert",
+            "run_validator",
+            "clear_validators",
         ],
         "vm.",
     )

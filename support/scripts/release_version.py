@@ -7,7 +7,6 @@ from dataclasses import dataclass
 import re
 import sys
 
-
 _VERSION_PATTERN = re.compile(
     r"^v?(?P<major>0|[1-9][0-9]*)\."
     r"(?P<minor>0|[1-9][0-9]*)\."

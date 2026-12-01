@@ -1,13 +1,11 @@
 def test_leader_only_network_config_true(pytester):
-    pytester.makepyfile(
-        """
+    pytester.makepyfile("""
         from gltest_cli.config.general import get_general_config
 
         def test_leader_only_network_config():
             general_config = get_general_config()
             assert general_config.get_leader_only() == True
-    """
-    )
+    """)
 
     config_content = """
 networks:
@@ -35,15 +33,13 @@ environment: .env
 
 
 def test_leader_only_network_config_false(pytester):
-    pytester.makepyfile(
-        """
+    pytester.makepyfile("""
         from gltest_cli.config.general import get_general_config
 
         def test_leader_only_network_config():
             general_config = get_general_config()
             assert general_config.get_leader_only() == False
-    """
-    )
+    """)
 
     config_content = """
 networks:
@@ -71,15 +67,13 @@ environment: .env
 
 
 def test_leader_only_cli_overrides_network_config(pytester):
-    pytester.makepyfile(
-        """
+    pytester.makepyfile("""
         from gltest_cli.config.general import get_general_config
 
         def test_leader_only_cli_overrides():
             general_config = get_general_config()
             assert general_config.get_leader_only() == True
-    """
-    )
+    """)
 
     config_content = """
 networks:
@@ -108,15 +102,13 @@ environment: .env
 
 
 def test_leader_only_network_config_default(pytester):
-    pytester.makepyfile(
-        """
+    pytester.makepyfile("""
         from gltest_cli.config.general import get_general_config
 
         def test_leader_only_network_config_default():
             general_config = get_general_config()
             assert general_config.get_leader_only() == False
-    """
-    )
+    """)
 
     config_content = """
 networks:
@@ -143,8 +135,7 @@ environment: .env
 
 def test_custom_accounts_config(pytester):
     """Test custom accounts configuration."""
-    pytester.makepyfile(
-        """
+    pytester.makepyfile("""
         from gltest_cli.config.general import get_general_config
 
         def test_custom_accounts():
@@ -156,8 +147,7 @@ def test_custom_accounts_config(pytester):
             assert accounts[2] == "account3_private_key"
             from_account = general_config.get_default_account_key()
             assert from_account == "account1_private_key"
-    """
-    )
+    """)
 
     config_content = """
 networks:
@@ -188,16 +178,14 @@ environment: .env
 
 def test_from_account_config(pytester):
     """Test 'from' account configuration."""
-    pytester.makepyfile(
-        """
+    pytester.makepyfile("""
         from gltest_cli.config.general import get_general_config
 
         def test_from_account():
             general_config = get_general_config()
             from_account = general_config.get_default_account_key()
             assert from_account == "account2_private_key"
-    """
-    )
+    """)
 
     config_content = """
 networks:
@@ -229,8 +217,7 @@ environment: .env
 
 def test_multiple_networks_config(pytester):
     """Test multiple networks configuration."""
-    pytester.makepyfile(
-        """
+    pytester.makepyfile("""
         from gltest_cli.config.general import get_general_config
 
         def test_multiple_networks():
@@ -244,8 +231,7 @@ def test_multiple_networks_config(pytester):
             assert chain.rpc_urls["default"]["http"] == [
                 "https://testnet.example.com"
             ]
-    """
-    )
+    """)
 
     config_content = """
 networks:
@@ -284,8 +270,7 @@ environment: .env
 
 def test_custom_paths_config(pytester):
     """Test custom paths configuration."""
-    pytester.makepyfile(
-        """
+    pytester.makepyfile("""
         from gltest_cli.config.general import get_general_config
         from pathlib import Path
 
@@ -293,8 +278,7 @@ def test_custom_paths_config(pytester):
             general_config = get_general_config()
             assert general_config.get_contracts_dir() == Path("src/contracts")
             assert general_config.get_artifacts_dir() == Path("build/artifacts")
-    """
-    )
+    """)
 
     config_content = """
 networks:
@@ -322,15 +306,13 @@ environment: .env
 
 def test_custom_environment_file(pytester):
     """Test custom environment file configuration."""
-    pytester.makepyfile(
-        """
+    pytester.makepyfile("""
         from gltest_cli.config.general import get_general_config
 
         def test_custom_environment():
             general_config = get_general_config()
             assert general_config.user_config.environment == ".env.test"
-    """
-    )
+    """)
 
     config_content = """
 networks:
@@ -357,8 +339,7 @@ environment: .env.test
 
 def test_cli_network_override(pytester):
     """Test CLI network override of config file."""
-    pytester.makepyfile(
-        """
+    pytester.makepyfile("""
         from gltest_cli.config.general import get_general_config
 
         def test_network_override():
@@ -366,8 +347,7 @@ def test_cli_network_override(pytester):
             assert general_config.get_network_name() == "testnet"
             rpc_url = general_config.get_rpc_url()
             assert rpc_url == "https://testnet.example.com"
-    """
-    )
+    """)
 
     config_content = """
 networks:
@@ -403,16 +383,14 @@ environment: .env
 
 def test_wait_interval_and_retries_config(pytester):
     """Test default wait interval and retries from CLI."""
-    pytester.makepyfile(
-        """
+    pytester.makepyfile("""
         from gltest_cli.config.general import get_general_config
 
         def test_wait_config():
             general_config = get_general_config()
             assert general_config.get_default_wait_interval() == 3000
             assert general_config.get_default_wait_retries() == 20
-    """
-    )
+    """)
 
     config_content = """
 networks:
@@ -441,16 +419,14 @@ environment: .env
 
 def test_wait_retries_network_config(pytester):
     """Test default wait retries from network configuration."""
-    pytester.makepyfile(
-        """
+    pytester.makepyfile("""
         from gltest_cli.config.general import get_general_config
 
         def test_wait_retries():
             general_config = get_general_config()
             assert general_config.get_default_wait_retries() == 100
             assert general_config.get_default_wait_interval() == 5000
-    """
-    )
+    """)
 
     config_content = """
 networks:
@@ -479,8 +455,7 @@ environment: .env
 
 def test_wait_retries_cli_overrides_network(pytester):
     """Test CLI wait retries override network configuration."""
-    pytester.makepyfile(
-        """
+    pytester.makepyfile("""
         from gltest_cli.config.general import get_general_config
 
         def test_wait_retries_override():
@@ -488,8 +463,7 @@ def test_wait_retries_cli_overrides_network(pytester):
             # CLI values should override network config
             assert general_config.get_default_wait_retries() == 20
             assert general_config.get_default_wait_interval() == 2000
-    """
-    )
+    """)
 
     config_content = """
 networks:
@@ -520,8 +494,7 @@ environment: .env
 
 def test_wait_retries_defaults_when_not_set(pytester):
     """Test wait retries fall back to defaults when not set in network config."""
-    pytester.makepyfile(
-        """
+    pytester.makepyfile("""
         from gltest_cli.config.general import get_general_config
 
         def test_wait_retries_defaults():
@@ -529,8 +502,7 @@ def test_wait_retries_defaults_when_not_set(pytester):
             # Should use system defaults (50 retries, 3000ms interval)
             assert general_config.get_default_wait_retries() == 50
             assert general_config.get_default_wait_interval() == 3000
-    """
-    )
+    """)
 
     config_content = """
 networks:

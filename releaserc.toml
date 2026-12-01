@@ -1,7 +1,8 @@
 [semantic_release]
 version_toml = ["pyproject.toml:project.version"]
 version_variables = ["glsim/__init__.py:__version__"]
-assets = []
+assets = ["uv.lock"]
+build_command = "uv lock"
 build_command_env = []
 commit_message = "chore(release): {version}"
 commit_parser = "conventional"

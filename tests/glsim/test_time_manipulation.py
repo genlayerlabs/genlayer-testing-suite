@@ -112,18 +112,26 @@ class TestTimeAffectsContracts:
         # Deploy with start date 10 days ago
         now = datetime.now(timezone.utc)
         start_date = (now - timedelta(days=10)).isoformat()
-        deploy = _rpc(client, "sim_deploy", {
-            "code_path": TIME_CONTRACT,
-            "args": [start_date],
-        })
+        deploy = _rpc(
+            client,
+            "sim_deploy",
+            {
+                "code_path": TIME_CONTRACT,
+                "args": [start_date],
+            },
+        )
         assert "result" in deploy
         addr = deploy["result"]["contract_address"]
 
         # Read status — should show ~10 days since start
-        status = _rpc(client, "sim_read", {
-            "to": addr,
-            "method": "get_status",
-        })
+        status = _rpc(
+            client,
+            "sim_read",
+            {
+                "to": addr,
+                "method": "get_status",
+            },
+        )
         assert "result" in status
         days = status["result"]["result"]["days_since_start"]
         assert 9 <= days <= 11  # ~10 days
@@ -132,10 +140,14 @@ class TestTimeAffectsContracts:
         _rpc(client, "sim_increaseTime", [25 * 86400])
 
         # Read again — should show ~35 days since start
-        status = _rpc(client, "sim_read", {
-            "to": addr,
-            "method": "get_status",
-        })
+        status = _rpc(
+            client,
+            "sim_read",
+            {
+                "to": addr,
+                "method": "get_status",
+            },
+        )
         days = status["result"]["result"]["days_since_start"]
         assert 34 <= days <= 36  # ~35 days
 

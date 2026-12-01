@@ -18,10 +18,7 @@ import rlp
 from genlayer_py.abi import calldata
 from gltest.direct import sdk_loader
 
-
-STORAGE_CONTRACT = str(
-    Path(__file__).parent / "examples" / "contracts" / "storage.py"
-)
+STORAGE_CONTRACT = str(Path(__file__).parent / "examples" / "contracts" / "storage.py")
 
 
 @pytest.fixture
@@ -109,9 +106,7 @@ def test_restore_snapshot_reverts_existing_contract_storage(glsim_client):
     assert read["result"] == "before"
 
 
-def test_setup_sdk_paths_loads_protobuf_from_embeddings_manifest(
-    monkeypatch, tmp_path
-):
+def test_setup_sdk_paths_loads_protobuf_from_embeddings_manifest(monkeypatch, tmp_path):
     contract = tmp_path / "contract.py"
     contract.write_text(
         '# {"Depends": "py-lib-genlayer-embeddings:embedhash"}\n',

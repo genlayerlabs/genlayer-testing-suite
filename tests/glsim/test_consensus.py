@@ -6,7 +6,9 @@ from pathlib import Path
 
 WEB_CONTRACT = str(Path(__file__).parent / "web_contract.py")
 DISAGREE_CONTRACT = str(Path(__file__).parent / "disagree_contract.py")
-STORAGE_CONTRACT = str(Path(__file__).parent.parent / "examples" / "contracts" / "storage.py")
+STORAGE_CONTRACT = str(
+    Path(__file__).parent.parent / "examples" / "contracts" / "storage.py"
+)
 
 
 @pytest.fixture
@@ -41,15 +43,20 @@ def _rpc(client, method, params=None, req_id=1):
 
 
 def _deploy(client, contract_path, args=None):
-    data = _rpc(client, "sim_deploy", {
-        "code_path": contract_path,
-        "args": args or [],
-    })
+    data = _rpc(
+        client,
+        "sim_deploy",
+        {
+            "code_path": contract_path,
+            "args": args or [],
+        },
+    )
     assert "result" in data, f"Deploy failed: {data}"
     return data["result"]["contract_address"]
 
 
 # -- Leader-only mode (num_validators=1) --
+
 
 def test_leader_only_deterministic(client_1v):
     """With 1 validator, deterministic contract always finalizes."""
@@ -62,17 +69,22 @@ def test_leader_only_with_nondet(client_1v):
     """With 1 validator, run_nondet auto-agrees (no validator check)."""
     addr = _deploy(client_1v, WEB_CONTRACT)
     mock = json.dumps({"value": "mocked"})
-    _rpc(client_1v, "sim_call", {
-        "to": addr,
-        "method": "fetch_data",
-        "args": ["http://example.com/api"],
-    })
+    _rpc(
+        client_1v,
+        "sim_call",
+        {
+            "to": addr,
+            "method": "fetch_data",
+            "args": ["http://example.com/api"],
+        },
+    )
     # Should succeed — leader-only mode auto-agrees
     data = _rpc(client_1v, "sim_call", {"to": addr, "method": "get_result"})
     # Result may be empty if web mock not installed, but shouldn't crash
 
 
 # -- Multi-validator consensus (5 validators) --
+
 
 def test_all_agree_with_mocks():
     """With mocks, all validators agree (deterministic)."""
@@ -88,11 +100,15 @@ def test_all_agree_with_mocks():
         mock_body = json.dumps({"value": "consensus_result"})
         engine.vm.mock_web("example\\.com/data", {"status": 200, "body": mock_body})
 
-        _rpc(client, "sim_call", {
-            "to": addr,
-            "method": "fetch_data",
-            "args": ["http://example.com/data"],
-        })
+        _rpc(
+            client,
+            "sim_call",
+            {
+                "to": addr,
+                "method": "fetch_data",
+                "args": ["http://example.com/data"],
+            },
+        )
 
         engine.vm._web_mocks.clear()
         engine.vm._web_mocks_hit.clear()
@@ -107,11 +123,15 @@ def test_disagree_causes_undetermined(client_5v):
 
     # sim_call doesn't go through consensus, use direct engine check
     # Call the method — validators will disagree
-    data = _rpc(client_5v, "sim_call", {
-        "to": addr,
-        "method": "always_disagree",
-        "args": ["test_value"],
-    })
+    data = _rpc(
+        client_5v,
+        "sim_call",
+        {
+            "to": addr,
+            "method": "always_disagree",
+            "args": ["test_value"],
+        },
+    )
     # sim_call bypasses consensus (direct path) so result should still work
     assert "result" in data
 
@@ -119,15 +139,22 @@ def test_disagree_causes_undetermined(client_5v):
 def test_deterministic_method_all_agree(client_5v):
     """Method with no run_nondet → all validators agree trivially."""
     addr = _deploy(client_5v, STORAGE_CONTRACT, ["initial"])
-    data = _rpc(client_5v, "sim_call", {
-        "to": addr, "method": "update_storage", "args": ["updated"],
-    })
+    data = _rpc(
+        client_5v,
+        "sim_call",
+        {
+            "to": addr,
+            "method": "update_storage",
+            "args": ["updated"],
+        },
+    )
     assert "result" in data
     data = _rpc(client_5v, "sim_call", {"to": addr, "method": "get_storage"})
     assert data["result"]["result"] == "updated"
 
 
 # -- Consensus unit tests (direct consensus module) --
+
 
 def test_consensus_module_agree():
     """Unit test: run_consensus with agreeing validators."""
@@ -143,11 +170,15 @@ def test_consensus_module_agree():
         mock_body = json.dumps({"value": "test"})
         engine.vm.mock_web("example\\.com/x", {"status": 200, "body": mock_body})
 
-        _rpc(client, "sim_call", {
-            "to": addr,
-            "method": "fetch_data",
-            "args": ["http://example.com/x"],
-        })
+        _rpc(
+            client,
+            "sim_call",
+            {
+                "to": addr,
+                "method": "fetch_data",
+                "args": ["http://example.com/x"],
+            },
+        )
 
         engine.vm._web_mocks.clear()
         engine.vm._web_mocks_hit.clear()
@@ -172,7 +203,9 @@ def test_consensus_direct_disagree():
         # Execute with consensus
         from glsim.tx_decoder import encode_calldata_result, encode_result_bytes
 
-        calldata = encode_calldata_result({"method": "always_disagree", "args": ["val"]})
+        calldata = encode_calldata_result(
+            {"method": "always_disagree", "args": ["val"]}
+        )
 
         def execute_fn():
             result, rb = engine.call_from_calldata(addr, calldata, None)
@@ -190,6 +223,7 @@ def _deploy_via_engine(engine, contract_path, args=None):
 
 
 # -- Consensus data in transaction response --
+
 
 def test_consensus_votes_in_response():
     """Verify eth_getTransactionByHash returns real consensus votes."""
@@ -223,7 +257,9 @@ def test_consensus_votes_in_response():
         mock_body = json.dumps({"value": "votes_test"})
         engine.vm.mock_web("example\\.com", {"status": 200, "body": mock_body})
 
-        calldata = encode_calldata_result({"method": "fetch_data", "args": ["http://example.com/y"]})
+        calldata = encode_calldata_result(
+            {"method": "fetch_data", "args": ["http://example.com/y"]}
+        )
 
         def execute_fn():
             result, _ = engine.call_from_calldata(addr, calldata, None)
@@ -232,6 +268,7 @@ def test_consensus_votes_in_response():
         consensus = run_consensus(engine, execute_fn, num_validators=3, max_rotations=1)
 
         from glsim.server import _build_consensus_votes
+
         votes = _build_consensus_votes(consensus.votes, 3)
 
         assert len(votes) == 3

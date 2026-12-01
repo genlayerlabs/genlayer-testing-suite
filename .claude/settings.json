@@ -1,9 +1,0 @@
-{
-  "skills": [
-    {
-      "name": "genlayer-direct-tests",
-      "path": "skills/genlayer-direct-tests.md",
-      "description": "Write fast direct mode tests for GenLayer intelligent contracts"
-    }
-  ]
-}

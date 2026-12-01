@@ -16,7 +16,9 @@ from genlayer_py.abi import calldata
 from genlayer_py.consensus.abi import CONSENSUS_MAIN_ABI
 from glsim.state import DEFAULT_CHAIN_ID
 
-STORAGE_CONTRACT = str(Path(__file__).parent.parent / "examples" / "contracts" / "storage.py")
+STORAGE_CONTRACT = str(
+    Path(__file__).parent.parent / "examples" / "contracts" / "storage.py"
+)
 WEB_CONTRACT = str(Path(__file__).parent / "web_contract.py")
 MESSAGE_ALLOCATION_ROOT_PARENT_INDEX = (1 << 256) - 1
 CALL_KEY_WILDCARD = b"\x00" * 32
@@ -33,7 +35,10 @@ FEE_AWARE_ADD_TX_ARGUMENT_TYPES = (
 def client():
     from glsim.server import create_app
     from starlette.testclient import TestClient
-    app = create_app(num_validators=1, llm_provider=None, use_browser=False, verbose=True)
+
+    app = create_app(
+        num_validators=1, llm_provider=None, use_browser=False, verbose=True
+    )
     with TestClient(app) as c:
         yield c
 
@@ -52,15 +57,21 @@ def _rpc(client, method, params=None, req_id=1):
 
 def _deploy_simple(client, init_value="hello"):
     """Deploy storage contract via sim_deploy (simple helper)."""
-    data = _rpc(client, "sim_deploy", {
-        "code_path": STORAGE_CONTRACT,
-        "args": [init_value],
-    })
+    data = _rpc(
+        client,
+        "sim_deploy",
+        {
+            "code_path": STORAGE_CONTRACT,
+            "args": [init_value],
+        },
+    )
     assert "result" in data, f"Deploy failed: {data}"
     return data["result"]["contract_address"]
 
 
-def _build_add_transaction_data(sender_addr, recipient, code_or_calldata, is_deploy=False, constructor_args=None):
+def _build_add_transaction_data(
+    sender_addr, recipient, code_or_calldata, is_deploy=False, constructor_args=None
+):
     """Build ABI-encoded addTransaction data like the SDK does."""
     w3 = Web3()
     contract = w3.eth.contract(abi=CONSENSUS_MAIN_ABI)
@@ -70,13 +81,16 @@ def _build_add_transaction_data(sender_addr, recipient, code_or_calldata, is_dep
         # Deploy: rlp([code_bytes, calldata_bytes, leader_only])
         code_bytes = code_or_calldata
         ctor_args = constructor_args if constructor_args is not None else []
-        constructor_calldata = calldata.encode({"method": None, "args": ctor_args, "kwargs": {}})
+        constructor_calldata = calldata.encode(
+            {"method": None, "args": ctor_args, "kwargs": {}}
+        )
         rlp_data = rlp_mod.encode([code_bytes, constructor_calldata, b"\x00"])
     else:
         # Call: rlp([calldata_bytes, leader_only])
         rlp_data = rlp_mod.encode([code_or_calldata, b"\x00"])
 
     from eth_utils.crypto import keccak
+
     if len(fn.argument_types) >= 6:
         params = abi_encode(
             fn.argument_types,
@@ -89,23 +103,32 @@ def _build_add_transaction_data(sender_addr, recipient, code_or_calldata, is_dep
             legacy_types,
             [sender_addr, recipient, 1, 3, rlp_data],
         )
-        selector = keccak(text="addTransaction(address,address,uint256,uint256,bytes)")[:4].hex()
+        selector = keccak(text="addTransaction(address,address,uint256,uint256,bytes)")[
+            :4
+        ].hex()
 
     return bytes.fromhex(selector + params.hex())
 
 
-def _build_add_transaction_data_v5(sender_addr, recipient, code_or_calldata, is_deploy=False, constructor_args=None):
+def _build_add_transaction_data_v5(
+    sender_addr, recipient, code_or_calldata, is_deploy=False, constructor_args=None
+):
     """Build legacy 5-arg addTransaction calldata (without validUntil)."""
     if is_deploy:
         code_bytes = code_or_calldata
         ctor_args = constructor_args if constructor_args is not None else []
-        constructor_calldata = calldata.encode({"method": None, "args": ctor_args, "kwargs": {}})
+        constructor_calldata = calldata.encode(
+            {"method": None, "args": ctor_args, "kwargs": {}}
+        )
         rlp_data = rlp_mod.encode([code_bytes, constructor_calldata, b"\x00"])
     else:
         rlp_data = rlp_mod.encode([code_or_calldata, b"\x00"])
 
     from eth_utils.crypto import keccak
-    selector = keccak(text="addTransaction(address,address,uint256,uint256,bytes)")[:4].hex()
+
+    selector = keccak(text="addTransaction(address,address,uint256,uint256,bytes)")[
+        :4
+    ].hex()
     params = abi_encode(
         ("address", "address", "uint256", "uint256", "bytes"),
         [sender_addr, recipient, 1, 3, rlp_data],
@@ -127,12 +150,15 @@ def _build_add_transaction_data_with_fees(
     if is_deploy:
         code_bytes = code_or_calldata
         ctor_args = constructor_args if constructor_args is not None else []
-        constructor_calldata = calldata.encode({"method": None, "args": ctor_args, "kwargs": {}})
+        constructor_calldata = calldata.encode(
+            {"method": None, "args": ctor_args, "kwargs": {}}
+        )
         rlp_data = rlp_mod.encode([code_bytes, constructor_calldata, b"\x00"])
     else:
         rlp_data = rlp_mod.encode([code_or_calldata, b"\x00"])
 
     from eth_utils.crypto import keccak
+
     selector = keccak(
         text=(
             "addTransaction((address,address,uint256,uint256,uint256,uint256,uint256,"
@@ -152,17 +178,21 @@ def _build_add_transaction_data_with_fees(
         0,  # storageFeeMaxGasPrice
         0,  # receiptFeeMaxGasPrice
     )
-    message_allocations = [
-        (
-            1,  # Internal
-            False,
-            MESSAGE_ALLOCATION_ROOT_PARENT_INDEX,
-            recipient if recipient != "0x" + "00" * 20 else sender_addr,
-            CALL_KEY_WILDCARD,
-            fee_total,
-            b"\x12\x34",
-        )
-    ] if fee_total else []
+    message_allocations = (
+        [
+            (
+                1,  # Internal
+                False,
+                MESSAGE_ALLOCATION_ROOT_PARENT_INDEX,
+                recipient if recipient != "0x" + "00" * 20 else sender_addr,
+                CALL_KEY_WILDCARD,
+                fee_total,
+                b"\x12\x34",
+            )
+        ]
+        if fee_total
+        else []
+    )
     params_tuple = (
         sender_addr,
         recipient,
@@ -200,6 +230,7 @@ def _sign_and_send(client, acct, to_addr, data_bytes, value=0):
 # eth_sendRawTransaction + receipt + transaction
 # ---------------------------------------------------------------------------
 
+
 def test_eth_send_raw_transaction_deploy(client):
     """Deploy a contract via eth_sendRawTransaction (full SDK flow)."""
     acct = Account.create()
@@ -213,7 +244,9 @@ def test_eth_send_raw_transaction_deploy(client):
         constructor_args=["test_value"],
     )
 
-    resp = _sign_and_send(client, acct, "0xb7278A61aa25c888815aFC32Ad3cC52fF24fE575", data)
+    resp = _sign_and_send(
+        client, acct, "0xb7278A61aa25c888815aFC32Ad3cC52fF24fE575", data
+    )
     assert "result" in resp, f"SendRawTx failed: {resp}"
     eth_tx_hash = resp["result"]
     assert eth_tx_hash.startswith("0x")
@@ -232,7 +265,9 @@ def test_eth_send_raw_transaction_deploy_legacy_v5(client):
         constructor_args=["test_value"],
     )
 
-    resp = _sign_and_send(client, acct, "0xb7278A61aa25c888815aFC32Ad3cC52fF24fE575", data)
+    resp = _sign_and_send(
+        client, acct, "0xb7278A61aa25c888815aFC32Ad3cC52fF24fE575", data
+    )
     assert "result" in resp, f"SendRawTx failed: {resp}"
     eth_tx_hash = resp["result"]
     assert eth_tx_hash.startswith("0x")
@@ -298,30 +333,36 @@ def test_sim_get_fee_config_exposes_studio_compatible_gasless_policy(client):
 
 def test_sdk_sim_call_includes_fee_accounting_from_fee_options(client):
     addr = _deploy_simple(client, "before")
-    call_bytes = calldata.encode({"method": "update_storage", "args": ["after"], "kwargs": {}})
+    call_bytes = calldata.encode(
+        {"method": "update_storage", "args": ["after"], "kwargs": {}}
+    )
     data_hex = "0x" + rlp_mod.encode([call_bytes, b"\x00"]).hex()
 
     response = _rpc(
         client,
         "sim_call",
-        [{
-            "to": addr,
-            "from": "0x1111111111111111111111111111111111111111",
-            "data": data_hex,
-            "fees": {
-                "feeValue": "70",
-                "distribution": {"totalMessageFees": "58"},
-                "messageAllocations": [{
-                    "messageType": 1,
-                    "onAcceptance": True,
-                    "parentIndex": str(MESSAGE_ALLOCATION_ROOT_PARENT_INDEX),
-                    "recipient": addr,
-                    "callKey": "0x" + CALL_KEY_WILDCARD.hex(),
-                    "budget": "58",
-                    "feeParams": "0x1234",
-                }],
-            },
-        }],
+        [
+            {
+                "to": addr,
+                "from": "0x1111111111111111111111111111111111111111",
+                "data": data_hex,
+                "fees": {
+                    "feeValue": "70",
+                    "distribution": {"totalMessageFees": "58"},
+                    "messageAllocations": [
+                        {
+                            "messageType": 1,
+                            "onAcceptance": True,
+                            "parentIndex": str(MESSAGE_ALLOCATION_ROOT_PARENT_INDEX),
+                            "recipient": addr,
+                            "callKey": "0x" + CALL_KEY_WILDCARD.hex(),
+                            "budget": "58",
+                            "feeParams": "0x1234",
+                        }
+                    ],
+                },
+            }
+        ],
     )
 
     receipt = response["result"]
@@ -342,31 +383,37 @@ def test_sdk_sim_call_includes_fee_accounting_from_fee_options(client):
 
 def test_sim_estimate_transaction_fees_returns_recommended_preset(client):
     addr = _deploy_simple(client, "before")
-    call_bytes = calldata.encode({"method": "update_storage", "args": ["after"], "kwargs": {}})
+    call_bytes = calldata.encode(
+        {"method": "update_storage", "args": ["after"], "kwargs": {}}
+    )
     data_hex = "0x" + rlp_mod.encode([call_bytes, b"\x00"]).hex()
     external_call_key = "0xaabbccdd" + ("0" * 56)
 
     response = _rpc(
         client,
         "sim_estimateTransactionFees",
-        [{
-            "to": addr,
-            "from": "0x1111111111111111111111111111111111111111",
-            "data": data_hex,
-            "fees": {
-                "feeValue": "70",
-                "distribution": {"totalMessageFees": "58"},
-                "messageAllocations": [{
-                    "messageType": 0,
-                    "onAcceptance": False,
-                    "parentIndex": str(MESSAGE_ALLOCATION_ROOT_PARENT_INDEX),
-                    "recipient": addr,
-                    "callKey": external_call_key,
-                    "budget": "58",
-                    "feeParams": "0x1234",
-                }],
-            },
-        }],
+        [
+            {
+                "to": addr,
+                "from": "0x1111111111111111111111111111111111111111",
+                "data": data_hex,
+                "fees": {
+                    "feeValue": "70",
+                    "distribution": {"totalMessageFees": "58"},
+                    "messageAllocations": [
+                        {
+                            "messageType": 0,
+                            "onAcceptance": False,
+                            "parentIndex": str(MESSAGE_ALLOCATION_ROOT_PARENT_INDEX),
+                            "recipient": addr,
+                            "callKey": external_call_key,
+                            "budget": "58",
+                            "feeParams": "0x1234",
+                        }
+                    ],
+                },
+            }
+        ],
     )
 
     estimate = response["result"]
@@ -399,7 +446,9 @@ def test_eth_get_transaction_by_hash_includes_triggered_transactions_graph(clien
         deploy_data,
     )
     deploy_eth_hash = deploy_resp["result"]
-    deploy_receipt = _rpc(client, "eth_getTransactionReceipt", [deploy_eth_hash])["result"]
+    deploy_receipt = _rpc(client, "eth_getTransactionReceipt", [deploy_eth_hash])[
+        "result"
+    ]
     deploy_gl_id = deploy_receipt["logs"][0]["topics"][1]
     deployed_tx = _rpc(client, "eth_getTransactionByHash", [deploy_gl_id])["result"]
     contract_addr = deployed_tx["to_address"]
@@ -422,11 +471,13 @@ def test_eth_get_transaction_by_hash_includes_triggered_transactions_graph(clien
 
     engine.call_from_calldata = patched_call_from_calldata
     try:
-        call_calldata = calldata.encode({
-            "method": "update_storage",
-            "args": ["updated"],
-            "kwargs": {},
-        })
+        call_calldata = calldata.encode(
+            {
+                "method": "update_storage",
+                "args": ["updated"],
+                "kwargs": {},
+            }
+        )
         call_data = _build_add_transaction_data(
             acct.address,
             contract_addr,
@@ -452,7 +503,9 @@ def test_eth_get_transaction_by_hash_includes_triggered_transactions_graph(clien
     assert len(parent_tx["triggered_transactions"]) == 1
     campaign_like_tx_hash = parent_tx["triggered_transactions"][0]
 
-    campaign_like_tx = _rpc(client, "eth_getTransactionByHash", [campaign_like_tx_hash])["result"]
+    campaign_like_tx = _rpc(
+        client, "eth_getTransactionByHash", [campaign_like_tx_hash]
+    )["result"]
     assert campaign_like_tx is not None
     assert campaign_like_tx["status"] == "FINALIZED"
     assert campaign_like_tx["to_address"] == synthetic_deploy_addrs[0]
@@ -467,7 +520,9 @@ def test_eth_get_transaction_by_hash_includes_triggered_transactions_graph(clien
         synthetic_deploy_addrs[1:],
         strict=False,
     ):
-        triggered_tx = _rpc(client, "eth_getTransactionByHash", [triggered_hash])["result"]
+        triggered_tx = _rpc(client, "eth_getTransactionByHash", [triggered_hash])[
+            "result"
+        ]
         assert triggered_tx is not None
         assert triggered_tx["status"] == "FINALIZED"
         assert triggered_tx["to_address"] == expected_addr
@@ -564,7 +619,9 @@ def test_eth_get_block_by_number_contains_tx_hash(client):
     assert latest_block is not None
     assert eth_tx_hash in latest_block["transactions"]
 
-    block_by_number = _rpc(client, "eth_getBlockByNumber", [latest_block["number"], False])["result"]
+    block_by_number = _rpc(
+        client, "eth_getBlockByNumber", [latest_block["number"], False]
+    )["result"]
     assert block_by_number is not None
     assert eth_tx_hash in block_by_number["transactions"]
 
@@ -573,8 +630,16 @@ def test_eth_get_transaction_receipt_has_new_transaction_event(client):
     """Receipt must have NewTransaction log with gl_tx_id in topics."""
     acct = Account.create()
     code = Path(STORAGE_CONTRACT).read_bytes()
-    data = _build_add_transaction_data(acct.address, "0x" + "00" * 20, code, is_deploy=True, constructor_args=["test_value"])
-    resp = _sign_and_send(client, acct, "0xb7278A61aa25c888815aFC32Ad3cC52fF24fE575", data)
+    data = _build_add_transaction_data(
+        acct.address,
+        "0x" + "00" * 20,
+        code,
+        is_deploy=True,
+        constructor_args=["test_value"],
+    )
+    resp = _sign_and_send(
+        client, acct, "0xb7278A61aa25c888815aFC32Ad3cC52fF24fE575", data
+    )
     eth_tx_hash = resp["result"]
 
     receipt = _rpc(client, "eth_getTransactionReceipt", [eth_tx_hash])["result"]
@@ -598,8 +663,16 @@ def test_eth_get_transaction_by_hash_localnet_format(client):
     """eth_getTransactionByHash must return Studio localnet format."""
     acct = Account.create()
     code = Path(STORAGE_CONTRACT).read_bytes()
-    data = _build_add_transaction_data(acct.address, "0x" + "00" * 20, code, is_deploy=True, constructor_args=["test_value"])
-    resp = _sign_and_send(client, acct, "0xb7278A61aa25c888815aFC32Ad3cC52fF24fE575", data)
+    data = _build_add_transaction_data(
+        acct.address,
+        "0x" + "00" * 20,
+        code,
+        is_deploy=True,
+        constructor_args=["test_value"],
+    )
+    resp = _sign_and_send(
+        client, acct, "0xb7278A61aa25c888815aFC32Ad3cC52fF24fE575", data
+    )
     eth_tx_hash = resp["result"]
 
     # Get gl_tx_id from receipt
@@ -631,8 +704,16 @@ def test_full_deploy_and_call_flow(client):
 
     # 1. Deploy
     code = Path(STORAGE_CONTRACT).read_bytes()
-    deploy_data = _build_add_transaction_data(acct.address, "0x" + "00" * 20, code, is_deploy=True, constructor_args=["test_value"])
-    resp = _sign_and_send(client, acct, "0xb7278A61aa25c888815aFC32Ad3cC52fF24fE575", deploy_data)
+    deploy_data = _build_add_transaction_data(
+        acct.address,
+        "0x" + "00" * 20,
+        code,
+        is_deploy=True,
+        constructor_args=["test_value"],
+    )
+    resp = _sign_and_send(
+        client, acct, "0xb7278A61aa25c888815aFC32Ad3cC52fF24fE575", deploy_data
+    )
     eth_tx_hash = resp["result"]
 
     # Get contract address from the transaction
@@ -646,12 +727,18 @@ def test_full_deploy_and_call_flow(client):
     read_calldata = calldata.encode({"method": "get_storage", "args": [], "kwargs": {}})
     rlp_data = "0x" + rlp_mod.encode([read_calldata, b"\x00"]).hex()
 
-    gen_call_resp = _rpc(client, "gen_call", [{
-        "type": "read",
-        "to": contract_addr,
-        "from": acct.address,
-        "data": rlp_data,
-    }])
+    gen_call_resp = _rpc(
+        client,
+        "gen_call",
+        [
+            {
+                "type": "read",
+                "to": contract_addr,
+                "from": acct.address,
+                "data": rlp_data,
+            }
+        ],
+    )
     assert "result" in gen_call_resp
     result_hex = gen_call_resp["result"]
     # Decode the result
@@ -663,6 +750,7 @@ def test_full_deploy_and_call_flow(client):
 # gen_call
 # ---------------------------------------------------------------------------
 
+
 def test_gen_call_read(client):
     """gen_call reads a value from a deployed contract."""
     addr = _deploy_simple(client, "gen_call_test")
@@ -670,12 +758,18 @@ def test_gen_call_read(client):
     read_calldata = calldata.encode({"method": "get_storage", "args": [], "kwargs": {}})
     rlp_data = "0x" + rlp_mod.encode([read_calldata, b"\x00"]).hex()
 
-    resp = _rpc(client, "gen_call", [{
-        "type": "read",
-        "to": addr,
-        "from": "0x" + "11" * 20,
-        "data": rlp_data,
-    }])
+    resp = _rpc(
+        client,
+        "gen_call",
+        [
+            {
+                "type": "read",
+                "to": addr,
+                "from": "0x" + "11" * 20,
+                "data": rlp_data,
+            }
+        ],
+    )
     assert "result" in resp
     decoded = calldata.decode(bytes.fromhex(resp["result"]))
     assert decoded == "gen_call_test"
@@ -758,6 +852,7 @@ def test_gltest_write_call_preserves_storage(client, monkeypatch):
 # gen_getContractSchema
 # ---------------------------------------------------------------------------
 
+
 def test_gen_get_contract_schema(client):
     """gen_getContractSchema returns SDK ContractSchema format."""
     addr = _deploy_simple(client)
@@ -797,6 +892,7 @@ def test_gen_get_contract_schema_for_code(client):
 # sim_fundAccount with positional params (SDK format)
 # ---------------------------------------------------------------------------
 
+
 def test_sim_fund_account_positional(client):
     """SDK sends sim_fundAccount with positional params [address, amount]."""
     addr = "0x" + "cc" * 20
@@ -809,12 +905,17 @@ def test_sim_fund_account_positional(client):
 # eth_getTransactionReceipt for sim_deploy (backward compat)
 # ---------------------------------------------------------------------------
 
+
 def test_eth_receipt_for_sim_deploy(client):
     """eth_getTransactionReceipt should also work for sim_deploy transactions."""
-    data = _rpc(client, "sim_deploy", {
-        "code_path": STORAGE_CONTRACT,
-        "args": ["hello"],
-    })
+    data = _rpc(
+        client,
+        "sim_deploy",
+        {
+            "code_path": STORAGE_CONTRACT,
+            "args": ["hello"],
+        },
+    )
     tx_hash = data["result"]["tx_hash"]
 
     # sim_getTransactionReceipt still works
@@ -831,12 +932,21 @@ def test_eth_receipt_for_sim_deploy(client):
 # contract_address in deploy response data (Gap 3)
 # ---------------------------------------------------------------------------
 
+
 def test_deploy_response_has_contract_address_in_data(client):
     """eth_getTransactionByHash for deploy must include data.contract_address."""
     acct = Account.create()
     code = Path(STORAGE_CONTRACT).read_bytes()
-    data = _build_add_transaction_data(acct.address, "0x" + "00" * 20, code, is_deploy=True, constructor_args=["test_value"])
-    resp = _sign_and_send(client, acct, "0xb7278A61aa25c888815aFC32Ad3cC52fF24fE575", data)
+    data = _build_add_transaction_data(
+        acct.address,
+        "0x" + "00" * 20,
+        code,
+        is_deploy=True,
+        constructor_args=["test_value"],
+    )
+    resp = _sign_and_send(
+        client, acct, "0xb7278A61aa25c888815aFC32Ad3cC52fF24fE575", data
+    )
     eth_tx_hash = resp["result"]
 
     receipt = _rpc(client, "eth_getTransactionReceipt", [eth_tx_hash])["result"]
@@ -853,14 +963,19 @@ def test_deploy_response_has_contract_address_in_data(client):
 # Error handling (Gap 4) — contract error → FINALIZED + execution_result=ERROR
 # ---------------------------------------------------------------------------
 
+
 def test_call_error_returns_finalized_with_error(client):
     """Contract exception → tx is FINALIZED but execution_result=ERROR."""
     acct = Account.create()
 
     # Deploy the web contract (has fail_always method)
     code = Path(WEB_CONTRACT).read_bytes()
-    data = _build_add_transaction_data(acct.address, "0x" + "00" * 20, code, is_deploy=True)
-    resp = _sign_and_send(client, acct, "0xb7278A61aa25c888815aFC32Ad3cC52fF24fE575", data)
+    data = _build_add_transaction_data(
+        acct.address, "0x" + "00" * 20, code, is_deploy=True
+    )
+    resp = _sign_and_send(
+        client, acct, "0xb7278A61aa25c888815aFC32Ad3cC52fF24fE575", data
+    )
     eth_tx_hash = resp["result"]
 
     # Get contract address
@@ -872,7 +987,9 @@ def test_call_error_returns_finalized_with_error(client):
     # Call fail_always — should NOT return an RPC error
     call_calldata = calldata.encode({"method": "fail_always", "args": [], "kwargs": {}})
     call_data = _build_add_transaction_data(acct.address, contract_addr, call_calldata)
-    resp = _sign_and_send(client, acct, "0xb7278A61aa25c888815aFC32Ad3cC52fF24fE575", call_data)
+    resp = _sign_and_send(
+        client, acct, "0xb7278A61aa25c888815aFC32Ad3cC52fF24fE575", call_data
+    )
     # Must get eth_tx_hash back (not an error)
     assert "result" in resp, f"Expected eth_tx_hash, got error: {resp}"
     call_eth_hash = resp["result"]
@@ -894,14 +1011,23 @@ def test_call_error_returns_finalized_with_error(client):
 # Result bytes prefix format (Gap 2)
 # ---------------------------------------------------------------------------
 
+
 def test_result_bytes_have_status_prefix(client):
     """leader_receipt.result must have 0x00 prefix for success (calldata format)."""
     acct = Account.create()
     code = Path(STORAGE_CONTRACT).read_bytes()
 
     # Deploy
-    data = _build_add_transaction_data(acct.address, "0x" + "00" * 20, code, is_deploy=True, constructor_args=["test_value"])
-    resp = _sign_and_send(client, acct, "0xb7278A61aa25c888815aFC32Ad3cC52fF24fE575", data)
+    data = _build_add_transaction_data(
+        acct.address,
+        "0x" + "00" * 20,
+        code,
+        is_deploy=True,
+        constructor_args=["test_value"],
+    )
+    resp = _sign_and_send(
+        client, acct, "0xb7278A61aa25c888815aFC32Ad3cC52fF24fE575", data
+    )
     eth_tx_hash = resp["result"]
 
     receipt = _rpc(client, "eth_getTransactionReceipt", [eth_tx_hash])["result"]
@@ -910,9 +1036,13 @@ def test_result_bytes_have_status_prefix(client):
     contract_addr = tx_data["to_address"]
 
     # Call update_storage (write)
-    call_calldata = calldata.encode({"method": "update_storage", "args": ["new_val"], "kwargs": {}})
+    call_calldata = calldata.encode(
+        {"method": "update_storage", "args": ["new_val"], "kwargs": {}}
+    )
     call_data = _build_add_transaction_data(acct.address, contract_addr, call_calldata)
-    resp = _sign_and_send(client, acct, "0xb7278A61aa25c888815aFC32Ad3cC52fF24fE575", call_data)
+    resp = _sign_and_send(
+        client, acct, "0xb7278A61aa25c888815aFC32Ad3cC52fF24fE575", call_data
+    )
     call_eth_hash = resp["result"]
 
     call_receipt = _rpc(client, "eth_getTransactionReceipt", [call_eth_hash])["result"]
@@ -924,7 +1054,9 @@ def test_result_bytes_have_status_prefix(client):
     if result_b64:
         result_bytes = base64.b64decode(result_b64)
         # First byte must be status code 0 (success)
-        assert result_bytes[0] == 0, f"Expected status byte 0x00, got {result_bytes[0]:#x}"
+        assert (
+            result_bytes[0] == 0
+        ), f"Expected status byte 0x00, got {result_bytes[0]:#x}"
 
 
 def test_error_result_bytes_have_rollback_prefix(client):
@@ -933,8 +1065,12 @@ def test_error_result_bytes_have_rollback_prefix(client):
 
     # Deploy web contract
     code = Path(WEB_CONTRACT).read_bytes()
-    data = _build_add_transaction_data(acct.address, "0x" + "00" * 20, code, is_deploy=True)
-    resp = _sign_and_send(client, acct, "0xb7278A61aa25c888815aFC32Ad3cC52fF24fE575", data)
+    data = _build_add_transaction_data(
+        acct.address, "0x" + "00" * 20, code, is_deploy=True
+    )
+    resp = _sign_and_send(
+        client, acct, "0xb7278A61aa25c888815aFC32Ad3cC52fF24fE575", data
+    )
     eth_tx_hash = resp["result"]
 
     receipt = _rpc(client, "eth_getTransactionReceipt", [eth_tx_hash])["result"]
@@ -945,7 +1081,9 @@ def test_error_result_bytes_have_rollback_prefix(client):
     # Call fail_always
     call_calldata = calldata.encode({"method": "fail_always", "args": [], "kwargs": {}})
     call_data = _build_add_transaction_data(acct.address, contract_addr, call_calldata)
-    resp = _sign_and_send(client, acct, "0xb7278A61aa25c888815aFC32Ad3cC52fF24fE575", call_data)
+    resp = _sign_and_send(
+        client, acct, "0xb7278A61aa25c888815aFC32Ad3cC52fF24fE575", call_data
+    )
     call_eth_hash = resp["result"]
 
     call_receipt = _rpc(client, "eth_getTransactionReceipt", [call_eth_hash])["result"]
@@ -966,14 +1104,19 @@ def test_error_result_bytes_have_rollback_prefix(client):
 # sim_config with mock_web_response (Gap 1)
 # ---------------------------------------------------------------------------
 
+
 def test_sim_config_mock_web_response(client):
     """eth_sendRawTransaction with sim_config installs web mocks."""
     acct = Account.create()
 
     # Deploy web contract
     code = Path(WEB_CONTRACT).read_bytes()
-    data = _build_add_transaction_data(acct.address, "0x" + "00" * 20, code, is_deploy=True)
-    resp = _sign_and_send(client, acct, "0xb7278A61aa25c888815aFC32Ad3cC52fF24fE575", data)
+    data = _build_add_transaction_data(
+        acct.address, "0x" + "00" * 20, code, is_deploy=True
+    )
+    resp = _sign_and_send(
+        client, acct, "0xb7278A61aa25c888815aFC32Ad3cC52fF24fE575", data
+    )
     eth_tx_hash = resp["result"]
 
     receipt = _rpc(client, "eth_getTransactionReceipt", [eth_tx_hash])["result"]
@@ -983,29 +1126,33 @@ def test_sim_config_mock_web_response(client):
 
     # Call fetch_data with sim_config that mocks the URL
     mock_url = "https://api.example.com/data"
-    call_calldata = calldata.encode({"method": "fetch_data", "args": [mock_url], "kwargs": {}})
+    call_calldata = calldata.encode(
+        {"method": "fetch_data", "args": [mock_url], "kwargs": {}}
+    )
     call_rlp = _build_add_transaction_data(acct.address, contract_addr, call_calldata)
 
     # Build sim_config with mock_web_response
     sim_config = {
-        "validators": [{
-            "stake": 1,
-            "provider": "test",
-            "model": "test",
-            "config": {},
-            "plugin": "test",
-            "plugin_config": {
-                "mock_web_response": {
-                    "nondet_web_request": {
-                        mock_url: {
-                            "method": "GET",
-                            "status": 200,
-                            "body": '{"value": "mocked_data"}',
+        "validators": [
+            {
+                "stake": 1,
+                "provider": "test",
+                "model": "test",
+                "config": {},
+                "plugin": "test",
+                "plugin_config": {
+                    "mock_web_response": {
+                        "nondet_web_request": {
+                            mock_url: {
+                                "method": "GET",
+                                "status": 200,
+                                "body": '{"value": "mocked_data"}',
+                            }
                         }
                     }
-                }
-            },
-        }],
+                },
+            }
+        ],
     }
 
     # Sign and send with sim_config as second param
@@ -1032,16 +1179,24 @@ def test_sim_config_mock_web_response(client):
     call_tx = _rpc(client, "eth_getTransactionByHash", [call_gl_id])["result"]
 
     lr = call_tx["consensus_data"]["leader_receipt"][0]
-    assert lr["execution_result"] == "SUCCESS", f"Expected SUCCESS, stderr: {lr['genvm_result']['stderr']}"
+    assert (
+        lr["execution_result"] == "SUCCESS"
+    ), f"Expected SUCCESS, stderr: {lr['genvm_result']['stderr']}"
 
     # Read the result back
     read_calldata = calldata.encode({"method": "get_result", "args": [], "kwargs": {}})
     rlp_data = "0x" + rlp_mod.encode([read_calldata, b"\x00"]).hex()
-    gen_resp = _rpc(client, "gen_call", [{
-        "type": "read",
-        "to": contract_addr,
-        "from": acct.address,
-        "data": rlp_data,
-    }])
+    gen_resp = _rpc(
+        client,
+        "gen_call",
+        [
+            {
+                "type": "read",
+                "to": contract_addr,
+                "from": acct.address,
+                "data": rlp_data,
+            }
+        ],
+    )
     decoded = calldata.decode(bytes.fromhex(gen_resp["result"]))
     assert decoded == "mocked_data"

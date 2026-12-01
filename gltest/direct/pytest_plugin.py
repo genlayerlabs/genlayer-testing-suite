@@ -45,6 +45,7 @@ def direct_deploy(direct_vm: VMContext) -> Callable[..., Any]:
         def test_example(direct_deploy):
             token = direct_deploy("path/to/Token.py", initial_supply=1000)
     """
+
     def _deploy(
         contract_path: str,
         *args: Any,
@@ -67,7 +68,9 @@ def direct_deploy(direct_vm: VMContext) -> Callable[..., Any]:
                         path = candidate.resolve()
                         break
 
-        return deploy_contract(path, direct_vm, *args, sdk_version=sdk_version, **kwargs)
+        return deploy_contract(
+            path, direct_vm, *args, sdk_version=sdk_version, **kwargs
+        )
 
     return _deploy
 
@@ -113,5 +116,5 @@ def pytest_configure(config):
 def pytest_collection_modifyitems(config, items):
     """Auto-mark tests using direct fixtures."""
     for item in items:
-        if 'direct_vm' in item.fixturenames or 'direct_deploy' in item.fixturenames:
+        if "direct_vm" in item.fixturenames or "direct_deploy" in item.fixturenames:
             item.add_marker(pytest.mark.direct)

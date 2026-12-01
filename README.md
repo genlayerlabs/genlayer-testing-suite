@@ -509,7 +509,7 @@ For more examples, see the [contracts directory](tests/examples/contracts).
 
 ## Contributing
 
-See our [Contributing Guide](CONTRIBUTING.md).
+Start with the [contributor guide](docs/contributing/README.md).
 
 ## License
 

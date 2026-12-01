@@ -52,9 +52,7 @@ def test_studio_devnet_is_available_as_a_preconfigured_chain():
 
     chain = config.get_chain()
     assert chain.id == 61997
-    assert chain.rpc_urls["default"]["http"] == [
-        "https://studio-dev.genlayer.com/api"
-    ]
+    assert chain.rpc_urls["default"]["http"] == ["https://studio-dev.genlayer.com/api"]
     assert config.check_studio_based_rpc()
 
 
