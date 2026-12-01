@@ -35,6 +35,7 @@ TREE_CACHE_DIR = CACHE_DIR / "trees-v2"
 
 RUNNER_TYPE = "py-genlayer"
 STD_LIB_TYPE = "py-lib-genlayer-std"
+CLOUDPICKLE_TYPE = "py-lib-cloudpickle"
 EMBEDDINGS_TYPE = "py-lib-genlayer-embeddings"
 PROTOBUF_TYPE = "py-lib-protobuf"
 
@@ -304,7 +305,7 @@ def _extract_release_tree(tarball_path: Path, version: str) -> Path:
 
 
 def extract_runner(
-    tarball_path: Path,
+    tarball_path: Path | None,
     runner_type: str,
     runner_hash: str | None = None,
     version: str | None = None,
@@ -313,10 +314,14 @@ def extract_runner(
     prebuilt = os.environ.get("GENVM_PREBUILT_DIR")
     if prebuilt:
         return _extract_local_runner(Path(prebuilt), runner_type, runner_hash)
+    if tarball_path is None:
+        raise ValueError("tarball_path is required unless GENVM_PREBUILT_DIR is set")
     if version is None:
         match = re.search(r"genvm-universal-(.+)\.tar\.xz", tarball_path.name)
-        version = match.group(1) if match else "unknown"
-    tree = _extract_release_tree(tarball_path, version)
+        tree_version = match[1] if match else "unknown"
+    else:
+        tree_version = version
+    tree = _extract_release_tree(tarball_path, tree_version)
     return _extract_local_runner(tree, runner_type, runner_hash)
 
 
@@ -354,11 +359,11 @@ def setup_sdk_paths(
     if contract_path and contract_path.exists():
         contract_deps = parse_contract_header(contract_path)
 
-    prebuilt = os.environ.get("GENVM_PREBUILT_DIR")
-    if version is None and not prebuilt:
-        version = resolve_version()
-
-    tarball = None if prebuilt else download_artifacts(version)
+    tarball: Path | None = None
+    if not os.environ.get("GENVM_PREBUILT_DIR"):
+        if version is None:
+            version = resolve_version()
+        tarball = download_artifacts(version)
 
     runner_hash = contract_deps.get(RUNNER_TYPE)
     runner_dir = extract_runner(tarball, RUNNER_TYPE, runner_hash, version)
@@ -369,6 +374,13 @@ def setup_sdk_paths(
     std_dir: Path | None = None
     if std_hash:
         std_dir = extract_runner(tarball, STD_LIB_TYPE, std_hash, version)
+
+    cloudpickle_hash = runner_deps.get(CLOUDPICKLE_TYPE)
+    cloudpickle_dir: Path | None = None
+    if cloudpickle_hash:
+        cloudpickle_dir = extract_runner(
+            tarball, CLOUDPICKLE_TYPE, cloudpickle_hash, version
+        )
 
     embeddings_hash = contract_deps.get(EMBEDDINGS_TYPE)
     embeddings_dir: Path | None = None
@@ -399,6 +411,9 @@ def setup_sdk_paths(
 
     if std_dir:
         add_sdk_path(std_dir)
+
+    if cloudpickle_dir:
+        add_sdk_path(cloudpickle_dir)
 
     if embeddings_dir:
         add_sdk_path(embeddings_dir)

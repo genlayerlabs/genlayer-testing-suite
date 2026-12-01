@@ -15,7 +15,7 @@ Usage:
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 
@@ -26,7 +26,7 @@ from .vm import VMContext
 
 
 @pytest.fixture
-def direct_vm() -> VMContext:
+def direct_vm() -> Iterator[VMContext]:
     """
     Provides a fresh VMContext for each test.
     The VM is automatically activated for the test scope.

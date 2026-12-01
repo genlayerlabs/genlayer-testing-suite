@@ -3,6 +3,8 @@
 import json
 import urllib.error
 import zipfile
+from email.message import Message
+from typing import Any
 
 import pytest
 
@@ -117,7 +119,7 @@ class TestQueryLatestVersionTokenSafety:
                 self.end_headers()
                 self.wfile.write(b"[]")
 
-            def log_message(self, *a):
+            def log_message(self, format: str, *args: Any) -> None:
                 pass
 
         target = HTTPServer(("127.0.0.1", 0), Target)
@@ -129,7 +131,7 @@ class TestQueryLatestVersionTokenSafety:
                 self.send_header("Location", f"http://127.0.0.1:{target.server_port}/x")
                 self.end_headers()
 
-            def log_message(self, *a):
+            def log_message(self, format: str, *args: Any) -> None:
                 pass
 
         origin = HTTPServer(("127.0.0.1", 0), Origin)
@@ -169,7 +171,7 @@ class TestQueryLatestVersionRejectedToken:
             calls.append(auth)
             if auth:
                 raise urllib.error.HTTPError(
-                    req.full_url, 401, "Bad credentials", {}, None
+                    req.full_url, 401, "Bad credentials", Message(), None
                 )
             return _FakeResponse(releases)
 
@@ -196,7 +198,9 @@ class TestQueryLatestVersionRejectedToken:
 
         def fake(req, *a, **k):
             calls.append(1)
-            raise urllib.error.HTTPError(req.full_url, 403, "rate limit", {}, None)
+            raise urllib.error.HTTPError(
+                req.full_url, 403, "rate limit", Message(), None
+            )
 
         monkeypatch.setattr("urllib.request.urlopen", fake)
         with pytest.raises(urllib.error.HTTPError):
@@ -323,7 +327,7 @@ class TestDownloadArtifacts:
 
     @staticmethod
     def _http_404(url):
-        return urllib.error.HTTPError(url, 404, "Not Found", {}, None)
+        return urllib.error.HTTPError(url, 404, "Not Found", Message(), None)
 
     def test_returns_cached_tarball_without_downloading(self, monkeypatch, tmp_path):
         monkeypatch.setattr(sdk_loader, "CACHE_DIR", tmp_path)

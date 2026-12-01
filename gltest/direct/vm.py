@@ -21,8 +21,8 @@ from re import Pattern
 from typing import Any
 from unittest.mock import patch
 
-from ..types import MockedWebResponseData
 from .sdk_compat import import_address, import_address_u256, sync_message_context
+from .types import WebMock
 
 _sentinel = object()
 
@@ -182,10 +182,8 @@ class VMContext:
     _snapshot_counter: int = 0
 
     # Mocks
-    _web_mocks: list[tuple[Pattern, MockedWebResponseData]] = field(
-        default_factory=list
-    )
-    _llm_mocks: list[tuple[Pattern, str]] = field(default_factory=list)
+    _web_mocks: list[tuple[Pattern[str], WebMock]] = field(default_factory=list)
+    _llm_mocks: list[tuple[Pattern[str], str]] = field(default_factory=list)
 
     # Expect revert
     _expect_revert: str | None = None
@@ -200,18 +198,25 @@ class VMContext:
 
     # Validator capture (from run_nondet calls)
     _captured_validators: list[tuple[Any, Any, Any]] = field(default_factory=list)
+    # Set while a leader function runs; cross-contract calls are forbidden then
+    _in_nondet: bool = False
+
+    # Real stdin, saved while fd 0 carries the injected message
+    _original_stdin_fd: int | None = None
 
     # Pickling validation (opt-in)
     _check_pickling: bool = False
 
     # Strict mock tracking (opt-in)
     _strict_mocks: bool = False
-    _web_mocks_hit: set = field(default_factory=set)
-    _llm_mocks_hit: set = field(default_factory=set)
+    _web_mocks_hit: set[int] = field(default_factory=set)
+    _llm_mocks_hit: set[int] = field(default_factory=set)
 
     # Live I/O handlers (for glsim — fallback when no mock matches)
     _live_web_handler: Any | None = None
     _live_llm_handler: Any | None = None
+    # Unmocked nondet requests raise instead of reaching the live handlers
+    _strict_mock_mode: bool = False
 
     # Cross-contract call hook (glsim accepts current and rc7 request names).
     _gl_call_hook: Any | None = None
@@ -327,7 +332,7 @@ class VMContext:
     def mock_web(
         self,
         url_pattern: str,
-        response: MockedWebResponseData,
+        response: WebMock,
     ) -> None:
         """Mock web requests matching URL pattern."""
         pattern = re.compile(url_pattern)
@@ -380,7 +385,8 @@ class VMContext:
 
         stored_result, _leader_fn, validator_fn = self._captured_validators[index]
 
-        import genlayer.vm as gl_vm
+        # SDK is downloaded at runtime
+        import genlayer.vm as gl_vm  # pyright: ignore[reportMissingImports]
 
         if leader_error is not None:
             wrapped = gl_vm.UserError(str(leader_error))
@@ -503,7 +509,7 @@ class VMContext:
         self._warn_unused_mocks()
 
         # Restore original stdin if we replaced it
-        stdin_fd = getattr(self, "_original_stdin_fd", None)
+        stdin_fd = self._original_stdin_fd
         if stdin_fd is not None:
             try:
                 _os.dup2(stdin_fd, 0)
@@ -532,9 +538,7 @@ class VMContext:
         # Remove SDK cache paths from sys.path to avoid stale SDK version conflicts
         sys.path[:] = [p for p in sys.path if "gltest-direct" not in p]
 
-    def _match_web_mock(
-        self, url: str, method: str = "GET"
-    ) -> MockedWebResponseData | None:
+    def _match_web_mock(self, url: str, method: str = "GET") -> WebMock | None:
         for i, (pattern, response) in enumerate(self._web_mocks):
             if pattern.search(url) and response.get("method", "GET") == method:
                 self._web_mocks_hit.add(i)

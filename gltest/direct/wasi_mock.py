@@ -116,7 +116,7 @@ def gl_call(data: bytes, /) -> int:
 
     # Enforce: cross-contract calls are forbidden inside nondet context
     # (eq_principle / run_nondet). GenVM raises SystemError: 6 (forbidden).
-    if getattr(vm, "_in_nondet", False) and isinstance(request, dict):
+    if vm._in_nondet and isinstance(request, dict):
         for op in _CROSS_CONTRACT_OPS:
             if op in request:
                 raise RuntimeError(
@@ -198,7 +198,7 @@ def _handle_gl_call(vm: VMContext, request: Any) -> Any:
         return _handle_llm_request(vm, prompt_data)
 
     # Cross-contract calls: delegate to hook if installed (glsim mode)
-    hook = getattr(vm, "_gl_call_hook", None)
+    hook = vm._gl_call_hook
     if hook is not None:
         result = hook(vm, request)
         if result is not None:
@@ -219,7 +219,7 @@ def _handle_web_request(vm: VMContext, data: Any) -> Any:
     method = data.get("method", "GET")
 
     mock_data = vm._match_web_mock(url, method)
-    if mock_data:
+    if mock_data is not None:
         # Full format: already has "response" wrapper
         if "response" in mock_data:
             return {"ok": {"response": mock_data["response"]}}
@@ -238,8 +238,7 @@ def _handle_web_request(vm: VMContext, data: Any) -> Any:
         }
 
     # Strict mock mode: fail fast on unmocked requests (no live fallthrough)
-    strict = getattr(vm, "_strict_mock_mode", False)
-    if strict:
+    if vm._strict_mock_mode:
         registered = [f"{r.get('method', 'GET')} {p.pattern}" for p, r in vm._web_mocks]
         raise MockNotFoundError(
             f"[strict] No web mock for {method} {url}\n"
@@ -247,7 +246,7 @@ def _handle_web_request(vm: VMContext, data: Any) -> Any:
         )
 
     # Live handler fallback (glsim mode)
-    live_handler = getattr(vm, "_live_web_handler", None)
+    live_handler = vm._live_web_handler
     if live_handler is not None:
         return live_handler(data)
 
@@ -267,7 +266,7 @@ def _handle_web_render(vm: VMContext, data: Any) -> Any:
     mode = data.get("mode", "text")
 
     mock_data = vm._match_web_mock(url, "GET")
-    if mock_data:
+    if mock_data is not None:
         body = mock_data.get("body", "")
         if "response" in mock_data:
             body = mock_data["response"].get("body", "")
@@ -278,8 +277,7 @@ def _handle_web_render(vm: VMContext, data: Any) -> Any:
         return {"ok": {"text": body}}
 
     # Strict mock mode: fail fast on unmocked requests
-    strict = getattr(vm, "_strict_mock_mode", False)
-    if strict:
+    if vm._strict_mock_mode:
         registered = [f"GET {p.pattern}" for p, r in vm._web_mocks]
         raise MockNotFoundError(
             f"[strict] No web mock for WebRender {url}\n"
@@ -287,7 +285,7 @@ def _handle_web_render(vm: VMContext, data: Any) -> Any:
         )
 
     # Live handler fallback — do a GET, return body as text
-    live_handler = getattr(vm, "_live_web_handler", None)
+    live_handler = vm._live_web_handler
     if live_handler is not None:
         resp = live_handler({"url": url, "method": "GET", "headers": {}, "body": None})
         resp_data = resp.get("ok", {}).get("response", {})
@@ -322,8 +320,7 @@ def _handle_llm_request(vm: VMContext, data: Any) -> Any:
         return {"ok": response}
 
     # Strict mock mode: fail fast on unmocked requests
-    strict = getattr(vm, "_strict_mock_mode", False)
-    if strict:
+    if vm._strict_mock_mode:
         registered = [p.pattern for p, _ in vm._llm_mocks]
         raise MockNotFoundError(
             f"[strict] No LLM mock for prompt: {prompt[:100]}...\n"
@@ -331,7 +328,7 @@ def _handle_llm_request(vm: VMContext, data: Any) -> Any:
         )
 
     # Live handler fallback (glsim mode)
-    live_handler = getattr(vm, "_live_llm_handler", None)
+    live_handler = vm._live_llm_handler
     if live_handler is not None:
         return live_handler(data)
 
@@ -351,7 +348,8 @@ def _handle_run_nondet(vm: VMContext, data: Any) -> Any:
     In direct mode, we skip the leader/validator consensus and just run
     the leader function, returning its result.
     """
-    import cloudpickle
+    # Shipped as a GenVM runner library, put on sys.path at runtime
+    import cloudpickle  # pyright: ignore[reportMissingImports]
 
     calldata = import_calldata()
 
