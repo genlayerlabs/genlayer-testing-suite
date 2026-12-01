@@ -12,17 +12,16 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
 def clean_readme(content):
     lines = content.split("\n")
     lines = [
-        l
-        for l in lines
+        line
+        for line in lines
         if not re.match(
-            r"^\[!\[.*\]\(https://(img\.shields\.io|dcbadge|badge\.fury)", l
+            r"^\[!\[.*\]\(https://(img\.shields\.io|dcbadge|badge\.fury)", line
         )
     ]
     content = "\n".join(lines)
-    content = re.sub(
+    return re.sub(
         r"(## )\S*[\U0001F000-\U0001FFFF\u2600-\u27BF\u200d]+\s*", r"\1", content
     )
-    return content
 
 
 def format_type(annotation):
@@ -57,7 +56,7 @@ def generate_method_doc(name, method, prefix=""):
     lines.append(f"{docstring}\n")
 
     param_parts = []
-    for pname, type_str, required, default in params:
+    for pname, type_str, _required, default in params:
         display = f"{pname}: {type_str}" if type_str else pname
         display += default
         param_parts.append(display)
@@ -72,7 +71,7 @@ def generate_method_doc(name, method, prefix=""):
         for pname, type_str, required, default in params:
             req_str = "Yes" if required else "No"
             type_display = f"`{type_str}`" if type_str else ""
-            default_display = f"`{default.strip(' = ')}`" if default else ""
+            default_display = f"`{default.removeprefix(' = ')}`" if default else ""
             lines.append(
                 f"| `{pname}` | {type_display} | {req_str} | {default_display} |"
             )
@@ -104,7 +103,8 @@ def main():
 
     # === index.md (copy README as overview page) ===
     readme_path = os.path.join(os.path.dirname(__file__), "..", "..", "README.md")
-    readme_content = clean_readme(open(readme_path).read())
+    with open(readme_path) as f:
+        readme_content = clean_readme(f.read())
     with open(os.path.join(output_dir, "index.md"), "w") as f:
         f.write(readme_content)
 
@@ -117,16 +117,16 @@ def main():
 
     integration += "## Setup Functions\n\n"
     setup_fns = [
-        ("get_contract_factory", "gltest"),
-        ("get_default_account", "gltest"),
-        ("get_accounts", "gltest"),
-        ("create_accounts", "gltest"),
-        ("get_gl_client", "gltest"),
-        ("get_validator_factory", "gltest"),
+        "get_contract_factory",
+        "get_default_account",
+        "get_accounts",
+        "create_accounts",
+        "get_gl_client",
+        "get_validator_factory",
     ]
     import gltest
 
-    for name, mod in setup_fns:
+    for name in setup_fns:
         fn = getattr(gltest, name, None)
         if fn:
             integration += generate_method_doc(name, fn)

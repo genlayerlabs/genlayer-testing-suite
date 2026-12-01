@@ -1,4 +1,5 @@
 import logging
+from typing import ClassVar
 
 from colorama import Fore, Style, init
 
@@ -8,7 +9,7 @@ init()
 class ColoredFormatter(logging.Formatter):
     """Custom formatter that adds colors to the log levels"""
 
-    COLORS = {
+    COLORS: ClassVar[dict[str, str]] = {
         "DEBUG": Fore.BLUE,
         "INFO": Fore.GREEN,
         "WARNING": Fore.YELLOW,

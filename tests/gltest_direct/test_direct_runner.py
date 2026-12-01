@@ -201,17 +201,21 @@ class TestExpectRevert:
         """expect_revert fails if call succeeds."""
         vm = VMContext()
 
-        with pytest.raises(AssertionError, match="Expected revert"):
-            with vm.expect_revert():
-                pass  # No revert
+        with (
+            pytest.raises(AssertionError, match="Expected revert"),
+            vm.expect_revert(),
+        ):
+            pass  # No revert
 
     def test_expect_revert_wrong_message(self):
         """expect_revert fails if message doesn't match."""
         vm = VMContext()
 
-        with pytest.raises(AssertionError, match="Expected revert with message"):
-            with vm.expect_revert("expected message"):
-                raise ContractRollback("different message")
+        with (
+            pytest.raises(AssertionError, match="Expected revert with message"),
+            vm.expect_revert("expected message"),
+        ):
+            raise ContractRollback("different message")
 
 
 class TestActivation:
@@ -276,7 +280,7 @@ class TestNondetRestrictions:
             wasi_mock.gl_call(calldata.encode(request))
             return "should not reach"
 
-        with pytest.raises(RuntimeError, match="Cross-contract call.*forbidden"):
+        with pytest.raises(RuntimeError, match=r"Cross-contract call.*forbidden"):
             gl_vm.run_nondet(bad_leader, lambda r: True)
 
     def test_deploy_contract_forbidden_in_nondet(self, direct_vm, direct_deploy):
@@ -293,7 +297,7 @@ class TestNondetRestrictions:
             wasi_mock.gl_call(calldata.encode(request))
             return "should not reach"
 
-        with pytest.raises(RuntimeError, match="Cross-contract call.*forbidden"):
+        with pytest.raises(RuntimeError, match=r"Cross-contract call.*forbidden"):
             gl_vm.run_nondet(bad_leader, lambda r: True)
 
     def test_post_message_forbidden_in_nondet(self, direct_vm, direct_deploy):
@@ -315,7 +319,7 @@ class TestNondetRestrictions:
             wasi_mock.gl_call(calldata.encode(request))
             return "should not reach"
 
-        with pytest.raises(RuntimeError, match="Cross-contract call.*forbidden"):
+        with pytest.raises(RuntimeError, match=r"Cross-contract call.*forbidden"):
             gl_vm.run_nondet(bad_leader, lambda r: True)
 
     def test_non_cross_contract_ops_allowed_in_nondet(self, direct_vm, direct_deploy):

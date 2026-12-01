@@ -1,6 +1,6 @@
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Any, TypeVar
+from typing import Any
 
 from gltest.exceptions import (
     FixtureAnonymousFunctionError,
@@ -10,8 +10,6 @@ from gltest.exceptions import (
 from gltest_cli.config.general import get_general_config
 
 from .take_snapshot import SnapshotRestorer, take_snapshot
-
-T = TypeVar("T")
 
 
 @dataclass
@@ -27,7 +25,7 @@ class Snapshot:
 _snapshots: list[Snapshot] = []
 
 
-def load_fixture(fixture: Callable[[], T]) -> T:
+def load_fixture[T](fixture: Callable[[], T]) -> T:
     """
     Useful in tests for setting up the desired state of the network.
     """

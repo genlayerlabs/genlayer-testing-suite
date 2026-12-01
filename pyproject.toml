@@ -62,9 +62,3 @@ ignore = [
     # StrEnum changes str() and format() of public enums
     "UP042",
 ]
-
-[tool.ruff.lint.per-file-ignores]
-# GenVM contracts use the `from genlayer import *` prelude, and nondet closures run inside their loop iteration
-"tests/examples/contracts/**" = ["F403", "F405", "B023"]
-"tests/gltest/artifact/contracts/**" = ["F403", "F405", "B023"]
-"tests/glsim/*_contract.py" = ["F403", "F405", "B023"]

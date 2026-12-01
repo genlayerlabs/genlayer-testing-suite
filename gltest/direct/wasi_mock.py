@@ -11,6 +11,7 @@ This module is injected into sys.modules before importing contracts.
 
 from __future__ import annotations
 
+import contextlib
 import io
 import os
 import struct
@@ -248,8 +249,7 @@ def _handle_web_request(vm: VMContext, data: Any) -> Any:
     # Live handler fallback (glsim mode)
     live_handler = getattr(vm, "_live_web_handler", None)
     if live_handler is not None:
-        result = live_handler(data)
-        return result
+        return live_handler(data)
 
     registered = [f"{r.get('method', 'GET')} {p.pattern}" for p, r in vm._web_mocks]
     raise MockNotFoundError(
@@ -317,10 +317,8 @@ def _handle_llm_request(vm: VMContext, data: Any) -> Any:
     if response is not None:
         # Auto-parse JSON strings (exec_prompt with response_format='json' expects dict)
         if isinstance(response, str):
-            try:
+            with contextlib.suppress(ValueError, TypeError):
                 response = _json.loads(response)
-            except (ValueError, TypeError):
-                pass
         return {"ok": response}
 
     # Strict mock mode: fail fast on unmocked requests
@@ -372,8 +370,7 @@ def _handle_run_nondet(vm: VMContext, data: Any) -> Any:
     try:
         result = leader_fn(None)
         # Wrap result in Return format (code 0 + calldata)
-        encoded = bytes([0]) + calldata.encode(result)
-        return encoded
+        return bytes([0]) + calldata.encode(result)
     except Exception as e:
         # Wrap error in UserError format (code 1 + message)
         error_msg = str(e)

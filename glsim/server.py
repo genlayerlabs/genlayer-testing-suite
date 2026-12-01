@@ -1260,7 +1260,7 @@ def _normalize_params(params) -> dict:
     if params is None:
         return {}
     if isinstance(params, list):
-        return {i: v for i, v in enumerate(params)}
+        return dict(enumerate(params))
     return params
 
 

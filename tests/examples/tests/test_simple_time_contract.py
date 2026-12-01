@@ -16,9 +16,9 @@ def test_simple_time_contract():
 
     # Test 1: Check initial status (10 days after start)
     status = contract.get_status().call()
-    assert status["is_active"] == False
+    assert status["is_active"] is False
     assert status["days_since_start"] == 10
-    assert status["can_activate"] == True
+    assert status["can_activate"] is True
 
     # Test 2: Try to activate before start date (simulate going back in time)
     before_start_date = now - timedelta(days=15)  # 5 days before start
@@ -44,9 +44,9 @@ def test_simple_time_contract():
             "genvm_datetime": activate_date.isoformat(),
         },
     )
-    assert status["is_active"] == True
+    assert status["is_active"] is True
     assert status["days_since_start"] == 5
-    assert status["can_set_data"] == True
+    assert status["can_set_data"] is True
 
     # Test 5: Set data within valid period (within 30 days)
     set_data_date = now - timedelta(days=2)  # 8 days after start
@@ -86,6 +86,6 @@ def test_simple_time_contract():
             "genvm_datetime": expired_date.isoformat(),
         },
     )
-    assert status["is_active"] == True  # Still active
-    assert status["can_set_data"] == False  # But can't set data
+    assert status["is_active"] is True  # Still active
+    assert status["can_set_data"] is False  # But can't set data
     assert status["days_since_start"] == 35

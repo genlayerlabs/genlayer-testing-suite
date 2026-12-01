@@ -378,7 +378,7 @@ class VMContext:
                 "gl.vm.run_nondet before calling run_validator()."
             )
 
-        stored_result, leader_fn, validator_fn = self._captured_validators[index]
+        stored_result, _leader_fn, validator_fn = self._captured_validators[index]
 
         import genlayer.vm as gl_vm
 
@@ -419,12 +419,12 @@ class VMContext:
             if message is not None and message not in e.message:
                 raise AssertionError(
                     f"Expected revert with message '{message}', got '{e.message}'"
-                )
+                ) from e
         except Exception as e:
             if message is not None and message not in str(e):
                 raise AssertionError(
                     f"Expected revert with message '{message}', got '{e}'"
-                )
+                ) from e
         finally:
             self._expect_revert = None
             self._expect_revert_any = False
@@ -520,7 +520,7 @@ class VMContext:
         # SDK addon — any module whose file lives under an SDK root.
         modules_to_remove = []
         for key, mod in sys.modules.items():
-            if key.startswith("_contract_") or key.startswith("_deployed_"):
+            if key.startswith(("_contract_", "_deployed_")):
                 modules_to_remove.append(key)
                 continue
             mod_file = getattr(mod, "__file__", None) or ""
@@ -536,10 +536,9 @@ class VMContext:
         self, url: str, method: str = "GET"
     ) -> MockedWebResponseData | None:
         for i, (pattern, response) in enumerate(self._web_mocks):
-            if pattern.search(url):
-                if response.get("method", "GET") == method:
-                    self._web_mocks_hit.add(i)
-                    return response
+            if pattern.search(url) and response.get("method", "GET") == method:
+                self._web_mocks_hit.add(i)
+                return response
         return None
 
     def _match_llm_mock(self, prompt: str) -> str | None:

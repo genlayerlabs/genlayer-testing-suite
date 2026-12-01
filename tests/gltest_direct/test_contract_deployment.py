@@ -106,7 +106,7 @@ class TestContractDeployment:
         assert bob_data == "pranked as bob"
 
         # Alice's storage still empty
-        with pytest.raises(Exception):
+        with pytest.raises(KeyError):
             user_storage.get_account_storage(alice.as_hex)
 
 
@@ -117,7 +117,7 @@ class TestAddressFixtures:
         """direct_accounts provides 10 test addresses."""
         assert len(direct_accounts) == 10
         # All unique
-        assert len(set(str(a) for a in direct_accounts)) == 10
+        assert len({str(a) for a in direct_accounts}) == 10
 
     def test_owner_is_default_sender(self, direct_owner, direct_vm):
         """direct_owner matches default VM sender."""

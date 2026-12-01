@@ -389,10 +389,7 @@ def setup_sdk_paths(
     # Helper to add path - tries both 'src' subdirectory and direct directory
     def add_sdk_path(sdk_dir: Path) -> None:
         src_path = sdk_dir / "src"
-        if src_path.exists():
-            path_to_add = src_path
-        else:
-            path_to_add = sdk_dir
+        path_to_add = src_path if src_path.exists() else sdk_dir
 
         if str(path_to_add) not in sys.path:
             sys.path.insert(0, str(path_to_add))

@@ -213,8 +213,7 @@ def load_user_config(path: str) -> UserConfig:
         dotenv_path=raw_config.get("environment", DEFAULT_ENVIRONMENT), override=True
     )
     resolved_config = resolve_env_vars(raw_config)
-    user_config = transform_raw_to_user_config_with_defaults(resolved_config)
-    return user_config
+    return transform_raw_to_user_config_with_defaults(resolved_config)
 
 
 def transform_raw_to_user_config_with_defaults(raw_config: dict) -> UserConfig:

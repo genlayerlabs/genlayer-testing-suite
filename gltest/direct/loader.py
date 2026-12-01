@@ -143,10 +143,7 @@ def _patch_get_type_hints_for_pep695() -> None:
     def _patched(obj, globalns=None, localns=None, include_extras=False):  # type: ignore[override]
         if isinstance(obj, type) and hasattr(obj, "__type_params__"):
             extra = {tp.__name__: tp for tp in obj.__type_params__}
-            if localns is None:
-                localns = extra
-            else:
-                localns = {**extra, **localns}
+            localns = extra if localns is None else {**extra, **localns}
         return _original(
             obj, globalns=globalns, localns=localns, include_extras=include_extras
         )

@@ -1,3 +1,4 @@
+import contextlib
 import shutil
 from pathlib import Path
 
@@ -243,10 +244,8 @@ def pytest_runtest_setup(item):
 
 
 def pytest_runtest_teardown(item):
-    try:
+    with contextlib.suppress(AttributeError):
         del _pytest_context.current_item
-    except AttributeError:
-        pass
 
 
 pytest_plugins = ["gltest.fixtures"]

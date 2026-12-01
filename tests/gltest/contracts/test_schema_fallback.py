@@ -46,7 +46,7 @@ def test_build_contract_reports_all_errors_without_logging(clients, monkeypatch)
         ValueError("invalid contract: missing annotation\nline 12"),
         ConnectionError("connection refused"),
     ]
-    for getter, error in zip(clients, errors):
+    for getter, error in zip(clients, errors, strict=True):
         getter.return_value.get_contract_schema_for_code.side_effect = error
 
     with pytest.raises(ValueError) as exc_info:
@@ -55,7 +55,7 @@ def test_build_contract_reports_all_errors_without_logging(clients, monkeypatch)
     message = str(exc_info.value)
     assert "Failed to get schema from all clients" in message
     assert "contract 'Example'" in message
-    for label, error in zip(("default", "hosted studio", "local"), errors):
+    for label, error in zip(("default", "hosted studio", "local"), errors, strict=True):
         assert f"{label}: {type(error).__name__}: {error}" in message
     assert exc_info.value.__cause__ is errors[-1]
 
