@@ -164,6 +164,18 @@ class TestMocking:
         result = vm._match_web_mock("https://unknown.com/api")
         assert result is None
 
+    def test_empty_web_mock_answers_with_defaults(self):
+        """An empty mock still matches and answers 200 with an empty body."""
+        from gltest.direct.wasi_mock import _handle_web_request
+
+        vm = VMContext()
+        vm.mock_web(r"example\.com", {})
+
+        result = _handle_web_request(vm, {"url": "https://example.com"})
+        assert result == {
+            "ok": {"response": {"status": 200, "headers": {}, "body": b""}}
+        }
+
     def test_llm_mock_registration(self):
         """LLM mocks can be registered and matched."""
         vm = VMContext()
