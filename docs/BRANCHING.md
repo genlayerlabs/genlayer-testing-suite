@@ -52,15 +52,27 @@ not the release gate.
 A new line `vX.Y` starts as `vX.Y-dev`, cut from the integration branch of the
 line before it. Two things have to be true before its first final:
 
-- The previous line's final is in its history. Merge the previous stable
-  branch (it carries the final tag, for example `v0.30` with `v0.30.0`) into
-  `vX.Y-dev`, and again if the previous line ships a patch before the new
-  line's first final. The release tool derives the next version from the newest
-  final tag it can reach: without that merge it still computes a version of the
-  previous line, and `scripts/release.sh` refuses the first final.
-  `--promote` checks it again against the tags on origin: if the previous line
-  shipped a final after step 1, revert the release commit, merge, and cut it
-  again.
+- The previous line's first final (`.0`, for example `v0.30.0`) is in its
+  history; its later patches are not required. The release tool derives the
+  next version from the newest final tag it can reach: without it, it still
+  computes a version of the previous line, and `scripts/release.sh` refuses the
+  first final. A line cut after that final already has it. A line cut before it
+  records it once, without taking its tree, before the line's first RC:
+
+  ```bash
+  git merge -s ours --no-commit vP.Q.0
+  git checkout vP.Q.0 -- CHANGELOG.md
+  git commit -m "build: merge vP.Q.0 into vX.Y-dev"
+  ```
+
+  Check first that the tag's changes reached the line as their own commits;
+  `-s ours` drops anything that did not. After an RC of this line, keep its
+  `CHANGELOG.md` and add the `vP.Q.0` section by hand instead. Open a PR with
+  this commit as its head, get `Tests` and `E2E Tests` green on it, then an
+  admin pushes that commit to `vX.Y-dev`, bypassing the linear-history ruleset.
+  Do not merge the PR: squash or rebase drops the ancestry, and the merge button
+  adds another merge commit. `--promote` checks it again against the tags on
+  origin: if it fails, revert the release commit, merge, and cut it again.
 - The stable branch `vX.Y` exists (see "Stable Branches").
 
 The first release candidate of the line is forced with a keyword:
