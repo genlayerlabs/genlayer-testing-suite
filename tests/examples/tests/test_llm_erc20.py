@@ -1,12 +1,13 @@
+import json
+
 from gltest import (
+    create_account,
     get_contract_factory,
     get_default_account,
-    create_account,
     get_validator_factory,
 )
 from gltest.assertions import tx_execution_succeeded
 from gltest.types import MockedLLMResponse
-import json
 
 TOKEN_TOTAL_SUPPLY = 1000
 TRANSFER_AMOUNT = 100

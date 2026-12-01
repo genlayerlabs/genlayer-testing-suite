@@ -1,11 +1,18 @@
 # Re-export genlayer-py types
+from typing import Any, TypedDict
+
 from genlayer_py.types import (
-    CalldataAddress,
-    GenLayerTransaction,
-    CalldataEncodable,
-    TransactionHashVariant,
+    CalldataAddress as CalldataAddress,
 )
-from typing import List, TypedDict, Dict, Any
+from genlayer_py.types import (
+    CalldataEncodable as CalldataEncodable,
+)
+from genlayer_py.types import (
+    GenLayerTransaction as GenLayerTransaction,
+)
+from genlayer_py.types import (
+    TransactionHashVariant as TransactionHashVariant,
+)
 
 try:
     # genlayer-py layers the consumer lifecycle over the raw protocol status.
@@ -16,7 +23,7 @@ except ImportError:  # genlayer-py before the lifecycle layering
 try:
     from genlayer_py.types import TransactionLifecycle
 except ImportError:  # genlayer-py before the lifecycle layering
-    TransactionLifecycle = Dict[str, Any]
+    TransactionLifecycle = dict[str, Any]
 
 # gltest keeps `TransactionStatus` as part of its own public API for the test
 # suites that already pass it to `wait_transaction_status`. Internal code uses
@@ -28,11 +35,11 @@ class MockedLLMResponse(TypedDict):
     """Maps prompts to responses"""
 
     # Prompt -> raw JSON string response
-    nondet_exec_prompt: Dict[str, str]
+    nondet_exec_prompt: dict[str, str]
 
     # Principle -> expected boolean
-    eq_principle_prompt_comparative: Dict[str, bool]
-    eq_principle_prompt_non_comparative: Dict[str, bool]
+    eq_principle_prompt_comparative: dict[str, bool]
+    eq_principle_prompt_non_comparative: dict[str, bool]
 
 
 class MockedWebResponseData(TypedDict):
@@ -46,7 +53,7 @@ class MockedWebResponseData(TypedDict):
 class MockedWebResponse(TypedDict):
     """Maps urls to responses"""
 
-    nondet_web_request: Dict[str, MockedWebResponseData]
+    nondet_web_request: dict[str, MockedWebResponseData]
 
 
 class ValidatorConfig(TypedDict):
@@ -54,13 +61,13 @@ class ValidatorConfig(TypedDict):
 
     provider: str
     model: str
-    config: Dict[str, Any]
+    config: dict[str, Any]
     plugin: str
-    plugin_config: Dict[str, Any]
+    plugin_config: dict[str, Any]
 
 
 class TransactionContext(TypedDict, total=False):
     """Context for transaction operations."""
 
-    validators: List[ValidatorConfig]  # List to create virtual validators
+    validators: list[ValidatorConfig]  # List to create virtual validators
     genvm_datetime: str  # ISO format datetime string

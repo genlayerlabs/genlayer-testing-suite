@@ -1,5 +1,6 @@
-import pytest
 from pathlib import Path
+
+import pytest
 
 from glsim.state import DEFAULT_CHAIN_ID
 
@@ -11,8 +12,9 @@ STORAGE_CONTRACT = str(
 @pytest.fixture
 def client():
     """Create a test client for the glsim server."""
-    from glsim.server import create_app
     from starlette.testclient import TestClient
+
+    from glsim.server import create_app
 
     app = create_app(
         num_validators=1, llm_provider=None, use_browser=False, verbose=False
@@ -239,8 +241,9 @@ def test_batch_request(client):
 
 
 def test_chain_id_override():
-    from glsim.server import create_app
     from starlette.testclient import TestClient
+
+    from glsim.server import create_app
 
     custom_chain_id = 70001
     app = create_app(

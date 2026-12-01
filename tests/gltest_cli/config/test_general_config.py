@@ -1,18 +1,20 @@
-import pytest
 from pathlib import Path
-from gltest_cli.config.types import (
-    GeneralConfig,
-    UserConfig,
-    PluginConfig,
-    PathConfig,
-    NetworkConfigData,
-)
+
+import pytest
+from genlayer_py.chains import studio_devnet, studionet
+
 from gltest_cli.config.constants import (
     DEFAULT_ARTIFACTS_DIR,
     DEFAULT_CONTRACTS_DIR,
     TESTNET_CHAINS,
 )
-from genlayer_py.chains import studio_devnet, studionet
+from gltest_cli.config.types import (
+    GeneralConfig,
+    NetworkConfigData,
+    PathConfig,
+    PluginConfig,
+    UserConfig,
+)
 
 
 def test_general_config_artifacts_methods():

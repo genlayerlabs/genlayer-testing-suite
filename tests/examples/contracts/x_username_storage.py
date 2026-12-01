@@ -4,11 +4,11 @@
 #   ]
 # }
 
-import genlayer as gl
-
 import json
 import typing
 import urllib.parse
+
+import genlayer as gl
 
 
 class XUsernameStorage(gl.contract.Contract):

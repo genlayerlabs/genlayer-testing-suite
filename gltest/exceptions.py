@@ -1,7 +1,7 @@
 import base64
 import binascii
 import json
-from typing import Any, Dict, Optional
+from typing import Any
 
 from genlayer_py.exceptions import GenLayerError
 
@@ -9,31 +9,21 @@ from genlayer_py.exceptions import GenLayerError
 class DeploymentError(Exception):
     """Raised when a contract deployment fails."""
 
-    pass
-
 
 class FixtureSnapshotError(Exception):
     """Raised when there's an error restoring a snapshot."""
-
-    pass
 
 
 class FixtureAnonymousFunctionError(Exception):
     """Raised when a fixture is an anonymous function."""
 
-    pass
-
 
 class InvalidSnapshotError(Exception):
     """Raised when a snapshot is invalid."""
 
-    pass
-
 
 class HelperError(Exception):
     """Raised when a helper function fails."""
-
-    pass
 
 
 _STDERR_TAIL_CHARS = 4000
@@ -58,25 +48,25 @@ class GenLayerRPCError(GenLayerError):
         super().__init__(self._format())
 
     @property
-    def receipt(self) -> Optional[Dict[str, Any]]:
+    def receipt(self) -> dict[str, Any] | None:
         receipt = self.data.get("receipt") if isinstance(self.data, dict) else None
         return receipt if isinstance(receipt, dict) else None
 
     @property
-    def genvm_result(self) -> Dict[str, Any]:
+    def genvm_result(self) -> dict[str, Any]:
         genvm_result = (self.receipt or {}).get("genvm_result")
         return genvm_result if isinstance(genvm_result, dict) else {}
 
     @property
-    def stderr(self) -> Optional[str]:
+    def stderr(self) -> str | None:
         return self.genvm_result.get("stderr") or None
 
     @property
-    def stdout(self) -> Optional[str]:
+    def stdout(self) -> str | None:
         return self.genvm_result.get("stdout") or None
 
     @property
-    def execution_error(self) -> Optional[str]:
+    def execution_error(self) -> str | None:
         """Best-effort description of why the contract execution failed."""
         genvm_result = self.genvm_result
         for key in ("error_description", "raw_error"):

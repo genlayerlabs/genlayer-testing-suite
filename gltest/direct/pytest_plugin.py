@@ -15,12 +15,14 @@ Usage:
 
 from __future__ import annotations
 
-import pytest
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Optional, Callable
+from typing import Any
 
+import pytest
+
+from .loader import create_address, create_test_addresses, deploy_contract
 from .vm import VMContext
-from .loader import deploy_contract, create_address, create_test_addresses
 
 
 @pytest.fixture
@@ -49,7 +51,7 @@ def direct_deploy(direct_vm: VMContext) -> Callable[..., Any]:
     def _deploy(
         contract_path: str,
         *args: Any,
-        sdk_version: Optional[str] = None,
+        sdk_version: str | None = None,
         **kwargs: Any,
     ) -> Any:
         path = Path(contract_path)

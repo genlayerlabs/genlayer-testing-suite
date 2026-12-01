@@ -1,8 +1,8 @@
-from gltest import get_contract_factory
-from gltest.assertions import tx_execution_succeeded
-from gltest import get_validator_factory
-from gltest.types import MockedLLMResponse
 import json
+
+from gltest import get_contract_factory, get_validator_factory
+from gltest.assertions import tx_execution_succeeded
+from gltest.types import MockedLLMResponse
 
 
 def test_custom_validators():

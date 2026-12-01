@@ -1,7 +1,8 @@
-from dataclasses import dataclass
-from typing import List, Any, Optional, Dict
 import json
+from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
+
 from .utils import safe_filename
 
 
@@ -10,7 +11,7 @@ class MethodStatsSummary:
     """Statistical analysis results for a contract method execution."""
 
     method: str
-    args: List[Any]
+    args: list[Any]
     total_runs: int
     executed_runs: int
     server_error_runs: int
@@ -63,7 +64,7 @@ class FailedRun:
     run: int
     error: str
     error_type: str  # "server" or "simulation"
-    genvm_result: Optional[Dict[str, str]]
+    genvm_result: dict[str, str] | None
 
 
 @dataclass
@@ -71,9 +72,9 @@ class MethodStatsDetailed:
     """Detailed statistical analysis results for a contract method execution."""
 
     method: str
-    params: List[Any]
+    params: list[Any]
     timestamp: str
-    configuration: Dict[str, Any]
+    configuration: dict[str, Any]
     execution_time: float
     executed_runs: int
     failed_runs: int
@@ -81,12 +82,12 @@ class MethodStatsDetailed:
     server_error_runs: int
     most_common_state_count: int
     reliability_score: float
-    sim_results: List[Any]
+    sim_results: list[Any]
     unique_states: int
-    state_groups: List[StateGroup]
-    failed_runs_results: List[FailedRun]
+    state_groups: list[StateGroup]
+    failed_runs_results: list[FailedRun]
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Convert to dictionary format."""
         return {
             "method": self.method,
@@ -117,7 +118,7 @@ class MethodStatsDetailed:
             "simulation_results": self.filter_sim_results(),
         }
 
-    def filter_sim_results(self) -> List[Any]:
+    def filter_sim_results(self) -> list[Any]:
         """Filter the simulation results to only include specific fields."""
         filtered_results = []
         allowed_fields = [
@@ -139,7 +140,7 @@ class MethodStatsDetailed:
 
         return filtered_results
 
-    def save_to_directory(self, directory: str, filename: Optional[str] = None) -> str:
+    def save_to_directory(self, directory: str, filename: str | None = None) -> str:
         """
         Save the detailed stats to a JSON file in the specified directory.
 

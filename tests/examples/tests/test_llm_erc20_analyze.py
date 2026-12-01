@@ -1,5 +1,6 @@
-from gltest import get_contract_factory, get_default_account, create_account
-from datetime import datetime, timezone
+from datetime import UTC, datetime
+
+from gltest import create_account, get_contract_factory, get_default_account
 
 TOKEN_TOTAL_SUPPLY = 1000
 TRANSFER_AMOUNT = 100
@@ -23,7 +24,7 @@ def test_llm_erc20_analyze():
         provider="openai",
         model="gpt-4o",
         runs=3,
-        genvm_datetime=datetime.now(timezone.utc).isoformat(),
+        genvm_datetime=datetime.now(UTC).isoformat(),
     )
 
     # Verify it's a MethodStatsSummary object

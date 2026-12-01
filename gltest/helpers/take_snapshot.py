@@ -1,6 +1,7 @@
-from gltest.clients import get_gl_provider
+from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Callable
+
+from gltest.clients import get_gl_provider
 from gltest.exceptions import HelperError, InvalidSnapshotError
 
 

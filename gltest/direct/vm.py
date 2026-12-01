@@ -11,13 +11,14 @@ Provides cheatcodes for:
 
 from __future__ import annotations
 
+import datetime as _dt_module
+import hashlib
 import re
 import sys
-import hashlib
-import datetime as _dt_module
-from contextlib import contextmanager, ExitStack
+from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass, field
-from typing import Any, Optional, Pattern, List, Tuple, Dict
+from re import Pattern
+from typing import Any
 from unittest.mock import patch
 
 from ..types import MockedWebResponseData
@@ -34,11 +35,7 @@ DEFAULT_CREATE2_CODE_HASH = bytes(32)
 
 def _now_iso() -> str:
     """Return current UTC time as ISO string (default for _datetime)."""
-    return (
-        _dt_module.datetime.now(_dt_module.timezone.utc)
-        .isoformat()
-        .replace("+00:00", "Z")
-    )
+    return _dt_module.datetime.now(_dt_module.UTC).isoformat().replace("+00:00", "Z")
 
 
 @dataclass
@@ -46,19 +43,19 @@ class Snapshot:
     """Full VM state snapshot for revert functionality."""
 
     id: int
-    storage_data: Dict[bytes, bytes]
-    balances: Dict[bytes, int]
-    web_mocks: List[Tuple[Any, Any]]
-    llm_mocks: List[Tuple[Any, str]]
-    prank_stack: List[Any]
-    captured_validators: List[Tuple[Any, Any, Any]]
+    storage_data: dict[bytes, bytes]
+    balances: dict[bytes, int]
+    web_mocks: list[tuple[Any, Any]]
+    llm_mocks: list[tuple[Any, str]]
+    prank_stack: list[Any]
+    captured_validators: list[tuple[Any, Any, Any]]
     sender: Any
     origin: Any
     value: int
     chain_id: int
     datetime: str
-    live_web_handler: Optional[Any] = None
-    live_llm_handler: Optional[Any] = None
+    live_web_handler: Any | None = None
+    live_llm_handler: Any | None = None
 
 
 class InmemManager:
@@ -67,9 +64,9 @@ class InmemManager:
     """
 
     def __init__(self):
-        self._parts: Dict[bytes, Tuple["Slot", bytearray]] = {}
+        self._parts: dict[bytes, tuple[Slot, bytearray]] = {}
 
-    def get_store_slot(self, slot_id: bytes) -> "Slot":
+    def get_store_slot(self, slot_id: bytes) -> Slot:
         res = self._parts.get(slot_id)
         if res is None:
             slot = Slot(slot_id, self)
@@ -110,10 +107,10 @@ class InmemManager:
 
         memoryview(mem)[off : off + length] = what_view
 
-    def snapshot(self) -> Dict[bytes, bytes]:
+    def snapshot(self) -> dict[bytes, bytes]:
         return {slot_id: bytes(mem) for slot_id, (_, mem) in self._parts.items()}
 
-    def restore(self, data: Dict[bytes, bytes]) -> None:
+    def restore(self, data: dict[bytes, bytes]) -> None:
         self._parts.clear()
         for slot_id, mem_data in data.items():
             slot = Slot(slot_id, self)
@@ -123,7 +120,7 @@ class InmemManager:
 class Slot:
     """Storage slot compatible with genlayer.storage."""
 
-    __slots__ = ("id", "manager", "_indir_cache")
+    __slots__ = ("_indir_cache", "id", "manager")
 
     def __init__(self, slot_id: bytes, manager: InmemManager):
         self.id = slot_id
@@ -140,7 +137,7 @@ class Slot:
     def write(self, off: int, what: bytes) -> None:
         self.manager.do_write(self.id, off, what)
 
-    def indirect(self, off: int) -> "Slot":
+    def indirect(self, off: int) -> Slot:
         hasher = self._indir_cache.copy()
         hasher.update(off.to_bytes(4, "little"))
         return self.manager.get_store_slot(hasher.digest())
@@ -165,9 +162,9 @@ class VMContext:
     """
 
     # Message context
-    _sender: Optional[Any] = None
-    _origin: Optional[Any] = None
-    _contract_address: Optional[Any] = None
+    _sender: Any | None = None
+    _origin: Any | None = None
+    _contract_address: Any | None = None
     _value: int = 0
     _chain_id: int = 1
     _datetime: str = field(default_factory=_now_iso)
@@ -178,31 +175,31 @@ class VMContext:
 
     # Storage
     _storage: InmemManager = field(default_factory=InmemManager)
-    _balances: Dict[bytes, int] = field(default_factory=dict)
+    _balances: dict[bytes, int] = field(default_factory=dict)
 
     # Snapshots
-    _snapshots: Dict[int, Snapshot] = field(default_factory=dict)
+    _snapshots: dict[int, Snapshot] = field(default_factory=dict)
     _snapshot_counter: int = 0
 
     # Mocks
-    _web_mocks: List[Tuple[Pattern, MockedWebResponseData]] = field(
+    _web_mocks: list[tuple[Pattern, MockedWebResponseData]] = field(
         default_factory=list
     )
-    _llm_mocks: List[Tuple[Pattern, str]] = field(default_factory=list)
+    _llm_mocks: list[tuple[Pattern, str]] = field(default_factory=list)
 
     # Expect revert
-    _expect_revert: Optional[str] = None
+    _expect_revert: str | None = None
     _expect_revert_any: bool = False
 
     # Prank stack
-    _prank_stack: List[Any] = field(default_factory=list)
+    _prank_stack: list[Any] = field(default_factory=list)
 
     # Return value capture
     _return_value: Any = None
     _returned: bool = False
 
     # Validator capture (from run_nondet calls)
-    _captured_validators: List[Tuple[Any, Any, Any]] = field(default_factory=list)
+    _captured_validators: list[tuple[Any, Any, Any]] = field(default_factory=list)
 
     # Pickling validation (opt-in)
     _check_pickling: bool = False
@@ -213,14 +210,14 @@ class VMContext:
     _llm_mocks_hit: set = field(default_factory=set)
 
     # Live I/O handlers (for glsim — fallback when no mock matches)
-    _live_web_handler: Optional[Any] = None
-    _live_llm_handler: Optional[Any] = None
+    _live_web_handler: Any | None = None
+    _live_llm_handler: Any | None = None
 
     # Cross-contract call hook (glsim accepts current and rc7 request names).
-    _gl_call_hook: Optional[Any] = None
+    _gl_call_hook: Any | None = None
 
     # Debug tracing
-    _traces: List[str] = field(default_factory=list)
+    _traces: list[str] = field(default_factory=list)
     _trace_enabled: bool = True
 
     @property
@@ -353,7 +350,7 @@ class VMContext:
         self,
         *,
         leader_result: Any = _sentinel,
-        leader_error: Optional[Exception] = None,
+        leader_error: Exception | None = None,
         index: int = -1,
     ) -> bool:
         """Run a captured validator function from a prior run_nondet call.
@@ -399,7 +396,7 @@ class VMContext:
         self._captured_validators.clear()
 
     @contextmanager
-    def expect_revert(self, message: Optional[str] = None):
+    def expect_revert(self, message: str | None = None):
         """Context manager expecting the next call to revert.
 
         Catches ContractRollback (gl.rollback) and any Exception raised
@@ -466,8 +463,9 @@ class VMContext:
         warped time set via vm.warp(). This is dynamic: calling warp()
         mid-test updates _datetime and subsequent now() calls reflect it.
         """
-        from . import wasi_mock
         import datetime as _dt_module
+
+        from . import wasi_mock
 
         _vm_ref = self
         _OrigDatetime = _dt_module.datetime
@@ -536,7 +534,7 @@ class VMContext:
 
     def _match_web_mock(
         self, url: str, method: str = "GET"
-    ) -> Optional[MockedWebResponseData]:
+    ) -> MockedWebResponseData | None:
         for i, (pattern, response) in enumerate(self._web_mocks):
             if pattern.search(url):
                 if response.get("method", "GET") == method:
@@ -544,7 +542,7 @@ class VMContext:
                     return response
         return None
 
-    def _match_llm_mock(self, prompt: str) -> Optional[str]:
+    def _match_llm_mock(self, prompt: str) -> str | None:
         for i, (pattern, response) in enumerate(self._llm_mocks):
             if pattern.search(prompt):
                 self._llm_mocks_hit.add(i)
@@ -633,7 +631,7 @@ class VMContext:
             # genlayer not loaded yet, nothing to update
             pass
 
-    def get_create2_raw(self) -> Dict[str, Any]:
+    def get_create2_raw(self) -> dict[str, Any]:
         """Get the ``Create2RawType`` dict exposed as ``gl.message.create2``."""
         deployer: Any = self._create2_deployer
         try:
@@ -643,7 +641,7 @@ class VMContext:
             pass
         return {"deployer": deployer, "code_hash": self._create2_code_hash}
 
-    def get_message_raw(self) -> Dict[str, Any]:
+    def get_message_raw(self) -> dict[str, Any]:
         """Get MessageRawType dict for stdin injection."""
         return {
             "contract_address": self._contract_address,

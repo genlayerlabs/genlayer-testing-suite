@@ -9,11 +9,12 @@ Tests the full flow of:
 - Mock web/LLM
 """
 
-import pytest
 from pathlib import Path
 
-from gltest.direct import VMContext, deploy_contract, create_address
-from gltest.direct.wasi_mock import ContractRollback, MockNotFoundError
+import pytest
+
+from gltest.direct import VMContext, create_address
+from gltest.direct.wasi_mock import ContractRollback
 
 # Path to example contracts
 CONTRACTS_DIR = Path(__file__).parent.parent / "examples" / "contracts"
@@ -262,6 +263,7 @@ class TestNondetRestrictions:
 
         import genlayer.vm as gl_vm
         from genlayer import calldata
+
         from gltest.direct import wasi_mock
 
         def bad_leader():
@@ -283,6 +285,7 @@ class TestNondetRestrictions:
 
         import genlayer.vm as gl_vm
         from genlayer import calldata
+
         from gltest.direct import wasi_mock
 
         def bad_leader():
@@ -299,6 +302,7 @@ class TestNondetRestrictions:
 
         import genlayer.vm as gl_vm
         from genlayer import calldata
+
         from gltest.direct import wasi_mock
 
         def bad_leader():
@@ -320,6 +324,7 @@ class TestNondetRestrictions:
 
         import genlayer.vm as gl_vm
         from genlayer import calldata
+
         from gltest.direct import wasi_mock
 
         def good_leader():
@@ -335,6 +340,7 @@ class TestNondetRestrictions:
         direct_deploy(str(CONTRACTS_DIR / "storage.py"), "v")
 
         from genlayer import calldata
+
         from gltest.direct import wasi_mock
 
         request = {
@@ -353,6 +359,7 @@ class TestNondetRestrictions:
 
         import genlayer.vm as gl_vm
         from genlayer import calldata
+
         from gltest.direct import wasi_mock
 
         vm = wasi_mock.get_vm()

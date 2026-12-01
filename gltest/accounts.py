@@ -1,7 +1,7 @@
-from gltest_cli.config.general import get_general_config
-from genlayer_py import create_account
 from eth_account.signers.local import LocalAccount
-from typing import List
+from genlayer_py import create_account
+
+from gltest_cli.config.general import get_general_config
 
 
 def create_accounts(n_accounts: int):
@@ -9,7 +9,7 @@ def create_accounts(n_accounts: int):
     return [create_account() for _ in range(n_accounts)]
 
 
-def get_accounts() -> List[LocalAccount]:
+def get_accounts() -> list[LocalAccount]:
     """Returns all configured accounts for the current network."""
     general_config = get_general_config()
     selected_network = general_config.get_network_name()

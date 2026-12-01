@@ -6,12 +6,12 @@
 #   ]
 # }
 
-import numpy as np
+import typing
+from dataclasses import dataclass
+
 import genlayer as gl
 import genlayer_embeddings as gle
-
-from dataclasses import dataclass
-import typing
+import numpy as np
 
 
 @gl.storage.allow

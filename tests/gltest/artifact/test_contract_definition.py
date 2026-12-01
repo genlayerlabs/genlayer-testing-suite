@@ -1,11 +1,13 @@
+from pathlib import Path
+
 import pytest
+
 from gltest.artifacts.contract import (
+    compute_contract_code,
     find_contract_definition_from_name,
     find_contract_definition_from_path,
-    compute_contract_code,
 )
 from gltest_cli.config.general import get_general_config
-from pathlib import Path
 
 CONTRACTS_DIR = Path("tests/examples/contracts")
 

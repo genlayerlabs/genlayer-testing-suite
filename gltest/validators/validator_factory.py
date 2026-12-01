@@ -1,7 +1,8 @@
-from gltest.types import MockedLLMResponse, MockedWebResponse
-from dataclasses import dataclass
-from typing import Dict, Any, Optional, List
 from copy import deepcopy
+from dataclasses import dataclass
+from typing import Any
+
+from gltest.types import MockedLLMResponse, MockedWebResponse
 
 
 @dataclass
@@ -9,16 +10,16 @@ class Validator:
     stake: int
     provider: str
     model: str
-    config: Dict[str, Any]
+    config: dict[str, Any]
     plugin: str
-    plugin_config: Dict[str, Any]
+    plugin_config: dict[str, Any]
 
     # Mock configuration
     mock_enabled: bool
-    mock_llm_response: Optional[MockedLLMResponse]
-    mock_web_response: Optional[MockedWebResponse]
+    mock_llm_response: MockedLLMResponse | None
+    mock_web_response: MockedWebResponse | None
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         normal_config = {
             "stake": self.stake,
             "provider": self.provider,
@@ -54,7 +55,7 @@ class Validator:
             },
         }
 
-    def batch_clone(self, count: int) -> List["Validator"]:
+    def batch_clone(self, count: int) -> list["Validator"]:
         return [self.clone() for _ in range(count)]
 
     def clone(self) -> "Validator":
@@ -80,9 +81,9 @@ class ValidatorFactory:
         stake: int,
         provider: str,
         model: str,
-        config: Dict[str, Any],
+        config: dict[str, Any],
         plugin: str,
-        plugin_config: Dict[str, Any],
+        plugin_config: dict[str, Any],
     ) -> Validator:
         return Validator(
             stake=stake,
@@ -102,10 +103,10 @@ class ValidatorFactory:
         stake: int,
         provider: str,
         model: str,
-        config: Dict[str, Any],
+        config: dict[str, Any],
         plugin: str,
-        plugin_config: Dict[str, Any],
-    ) -> List[Validator]:
+        plugin_config: dict[str, Any],
+    ) -> list[Validator]:
         return [
             self.create_validator(
                 stake=stake,
@@ -120,8 +121,8 @@ class ValidatorFactory:
 
     def create_mock_validator(
         self,
-        mock_llm_response: Optional[MockedLLMResponse] = None,
-        mock_web_response: Optional[MockedWebResponse] = None,
+        mock_llm_response: MockedLLMResponse | None = None,
+        mock_web_response: MockedWebResponse | None = None,
     ) -> Validator:
         if mock_llm_response is None and mock_web_response is None:
             raise ValueError(
@@ -149,9 +150,9 @@ class ValidatorFactory:
     def batch_create_mock_validators(
         self,
         count: int,
-        mock_llm_response: Optional[MockedLLMResponse] = None,
-        mock_web_response: Optional[MockedWebResponse] = None,
-    ) -> List[Validator]:
+        mock_llm_response: MockedLLMResponse | None = None,
+        mock_web_response: MockedWebResponse | None = None,
+    ) -> list[Validator]:
         return [
             self.create_mock_validator(mock_llm_response, mock_web_response)
             for _ in range(count)

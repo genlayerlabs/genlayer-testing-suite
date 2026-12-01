@@ -30,14 +30,14 @@ _local = threading.local()
 _original_fdopen = os.fdopen
 
 
-def set_vm(vm: "VMContext") -> None:
+def set_vm(vm: VMContext) -> None:
     """Set the active VM context for WASI operations."""
     _local.vm = vm
     _local.fd_counter = 100
     _local.fd_buffers = {}
 
 
-def get_vm() -> "VMContext":
+def get_vm() -> VMContext:
     """Get the active VM context."""
     vm = getattr(_local, "vm", None)
     if vm is None:
@@ -155,7 +155,7 @@ def gl_call(data: bytes, /) -> int:
     return fd
 
 
-def _handle_gl_call(vm: "VMContext", request: Any) -> Any:
+def _handle_gl_call(vm: VMContext, request: Any) -> Any:
     """Handle a gl_call request and return the response."""
     if not isinstance(request, dict):
         return None
@@ -207,7 +207,7 @@ def _handle_gl_call(vm: "VMContext", request: Any) -> Any:
     return None
 
 
-def _handle_web_request(vm: "VMContext", data: Any) -> Any:
+def _handle_web_request(vm: VMContext, data: Any) -> Any:
     """Handle web request using mocks.
 
     Accepts two mock formats:
@@ -257,7 +257,7 @@ def _handle_web_request(vm: "VMContext", data: Any) -> Any:
     )
 
 
-def _handle_web_render(vm: "VMContext", data: Any) -> Any:
+def _handle_web_render(vm: VMContext, data: Any) -> Any:
     """Handle WebRender (gl.nondet.web.render) using web mocks.
 
     WebRender returns ``{text: str}`` for text/html mode. We reuse web
@@ -304,7 +304,7 @@ def _handle_web_render(vm: "VMContext", data: Any) -> Any:
     )
 
 
-def _handle_llm_request(vm: "VMContext", data: Any) -> Any:
+def _handle_llm_request(vm: VMContext, data: Any) -> Any:
     """Handle LLM prompt request using mocks.
 
     Auto-parses JSON strings so exec_prompt(response_format='json') gets a dict.
@@ -347,7 +347,7 @@ def _handle_llm_request(vm: "VMContext", data: Any) -> Any:
 _DIRECT_MARKER = b"__GLSIM_DIRECT__"
 
 
-def _handle_run_nondet(vm: "VMContext", data: Any) -> Any:
+def _handle_run_nondet(vm: VMContext, data: Any) -> Any:
     """Handle RunNondet request by executing the leader function directly.
 
     In direct mode, we skip the leader/validator consensus and just run
@@ -405,13 +405,11 @@ class ContractRollback(Exception):
 class MockNotFoundError(Exception):
     """Raised when no mock is found for a nondet operation."""
 
-    pass
-
 
 __all__ = (
-    "storage_read",
-    "storage_write",
     "get_balance",
     "get_self_balance",
     "gl_call",
+    "storage_read",
+    "storage_write",
 )

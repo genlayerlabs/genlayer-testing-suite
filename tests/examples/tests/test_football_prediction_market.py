@@ -1,7 +1,8 @@
+import json
+
 from gltest import get_contract_factory, get_validator_factory
 from gltest.assertions import tx_execution_succeeded
 from gltest.types import MockedLLMResponse
-import json
 
 
 def test_football_prediction_market():

@@ -5,18 +5,17 @@ Handles downloading and extracting the correct genlayer-py-std version
 based on contract header dependencies, similar to genvm-linter.
 """
 
+import json
 import os
 import re
-import sys
-import json
 import shutil
+import sys
 import tarfile
-import zipfile
 import tempfile
 import urllib.error
 import urllib.request
+import zipfile
 from pathlib import Path
-from typing import Optional, Dict, List
 
 CACHE_DIR = Path.home() / ".cache" / "gltest-direct"
 GITHUB_RELEASES_URL = "https://github.com/genlayerlabs/genvm-manager/releases"
@@ -40,14 +39,14 @@ EMBEDDINGS_TYPE = "py-lib-genlayer-embeddings"
 PROTOBUF_TYPE = "py-lib-protobuf"
 
 
-def parse_contract_header(contract_path: Path) -> Dict[str, str]:
+def parse_contract_header(contract_path: Path) -> dict[str, str]:
     """
     Parse contract file header to extract dependency hashes.
 
     Returns dict mapping dependency name to hash.
     """
     deps = {}
-    with open(contract_path, "r") as f:
+    with open(contract_path) as f:
         content = f.read(2000)
 
     pattern = r'"Depends":\s*"([^:]+):([^"]+)"'
@@ -58,7 +57,7 @@ def parse_contract_header(contract_path: Path) -> Dict[str, str]:
     return deps
 
 
-def _fetch_releases(token: Optional[str]) -> list:
+def _fetch_releases(token: str | None) -> list:
     """Fetch the manager releases, authenticating with token when given."""
     req = urllib.request.Request(
         f"{GITHUB_API_RELEASES}?per_page=100",
@@ -75,7 +74,7 @@ def _fetch_releases(token: Optional[str]) -> list:
         return json.loads(resp.read().decode("utf-8"))
 
 
-def _query_latest_version() -> Optional[str]:
+def _query_latest_version() -> str | None:
     """Newest suitable stable release, or newest RC when no stable exists."""
     # Unauthenticated API calls share a low per-IP rate limit (shared CI
     # runners hit HTTP 403); authenticate when a token is available.
@@ -148,7 +147,7 @@ def _version_sort_key(version: str) -> tuple:
     return tuple(int(n) for n in re.findall(r"\d+", version))
 
 
-def list_cached_versions() -> List[str]:
+def list_cached_versions() -> list[str]:
     """List all cached genvm versions, newest first."""
     if not BUNDLE_CACHE_DIR.exists():
         return []
@@ -202,7 +201,7 @@ def download_artifacts(version: str) -> Path:
     if tarball_path.exists():
         return tarball_path
 
-    last_error: Optional[Exception] = None
+    last_error: Exception | None = None
     for asset in RUNNER_BUNDLE_ASSETS:
         url = f"{GITHUB_RELEASES_URL}/download/{version}/{asset}"
         try:
@@ -233,7 +232,7 @@ def _extract_zip(archive: zipfile.ZipFile, destination: Path) -> None:
 
 
 def _extract_local_runner(
-    root: Path, runner_type: str, runner_hash: Optional[str]
+    root: Path, runner_type: str, runner_hash: str | None
 ) -> Path:
     """Extract a runner from a local prebuilt GenVM tree (GENVM_PREBUILT_DIR); globs
     any *runners* dir so runners/ and executor/<ver>/legacy-runners/ both match.
@@ -307,8 +306,8 @@ def _extract_release_tree(tarball_path: Path, version: str) -> Path:
 def extract_runner(
     tarball_path: Path,
     runner_type: str,
-    runner_hash: Optional[str] = None,
-    version: Optional[str] = None,
+    runner_hash: str | None = None,
+    version: str | None = None,
 ) -> Path:
     """Resolve a runner dir from a local prebuilt tree or a downloaded release."""
     prebuilt = os.environ.get("GENVM_PREBUILT_DIR")
@@ -321,7 +320,7 @@ def extract_runner(
     return _extract_local_runner(tree, runner_type, runner_hash)
 
 
-def parse_runner_manifest(runner_dir: Path) -> Dict[str, str]:
+def parse_runner_manifest(runner_dir: Path) -> dict[str, str]:
     """Parse runner.json to get transitive dependencies."""
     manifest_path = runner_dir / "runner.json"
     if not manifest_path.exists():
@@ -343,9 +342,9 @@ def parse_runner_manifest(runner_dir: Path) -> Dict[str, str]:
 
 
 def setup_sdk_paths(
-    contract_path: Optional[Path] = None,
-    version: Optional[str] = None,
-) -> List[Path]:
+    contract_path: Path | None = None,
+    version: str | None = None,
+) -> list[Path]:
     """
     Setup sys.path with correct SDK versions for a contract.
 
@@ -367,13 +366,13 @@ def setup_sdk_paths(
     runner_deps = parse_runner_manifest(runner_dir)
 
     std_hash = runner_deps.get(STD_LIB_TYPE)
-    std_dir: Optional[Path] = None
+    std_dir: Path | None = None
     if std_hash:
         std_dir = extract_runner(tarball, STD_LIB_TYPE, std_hash, version)
 
     embeddings_hash = contract_deps.get(EMBEDDINGS_TYPE)
-    embeddings_dir: Optional[Path] = None
-    proto_dir: Optional[Path] = None
+    embeddings_dir: Path | None = None
+    proto_dir: Path | None = None
     if embeddings_hash:
         embeddings_dir = extract_runner(
             tarball, EMBEDDINGS_TYPE, embeddings_hash, version

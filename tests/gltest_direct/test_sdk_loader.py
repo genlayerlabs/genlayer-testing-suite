@@ -1,6 +1,5 @@
 """Unit tests for direct-runner GenVM version and artifact resolution."""
 
-import io
 import json
 import urllib.error
 import zipfile
@@ -57,14 +56,14 @@ class TestResolveVersion:
 
     def test_offline_without_cache_uses_current_fallback(self, monkeypatch):
         monkeypatch.delenv(sdk_loader.GENVM_VERSION_ENV, raising=False)
-        monkeypatch.setattr(sdk_loader, "list_cached_versions", lambda: [])
+        monkeypatch.setattr(sdk_loader, "list_cached_versions", list)
         monkeypatch.setattr(sdk_loader, "_query_latest_version", lambda: None)
 
         assert sdk_loader.resolve_version() == sdk_loader.FALLBACK_VERSION
 
     def test_falls_back_to_latest_when_no_cache(self, monkeypatch):
         monkeypatch.delenv(sdk_loader.GENVM_VERSION_ENV, raising=False)
-        monkeypatch.setattr(sdk_loader, "list_cached_versions", lambda: [])
+        monkeypatch.setattr(sdk_loader, "list_cached_versions", list)
         monkeypatch.setattr(sdk_loader, "_query_latest_version", lambda: "v0.9.9")
 
         assert sdk_loader.resolve_version() == "v0.9.9"

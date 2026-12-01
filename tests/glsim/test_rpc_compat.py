@@ -5,15 +5,16 @@ eth_getTransactionByHash, gen_call, gen_getContractSchema.
 """
 
 import base64
-import pytest
 from pathlib import Path
-from eth_account import Account
-from web3 import Web3
-from eth_abi import encode as abi_encode
-import rlp as rlp_mod
 
+import pytest
+import rlp as rlp_mod
+from eth_abi import encode as abi_encode
+from eth_account import Account
 from genlayer_py.abi import calldata
 from genlayer_py.consensus.abi import CONSENSUS_MAIN_ABI
+from web3 import Web3
+
 from glsim.state import DEFAULT_CHAIN_ID
 
 STORAGE_CONTRACT = str(
@@ -33,8 +34,9 @@ FEE_AWARE_ADD_TX_ARGUMENT_TYPES = (
 
 @pytest.fixture
 def client():
-    from glsim.server import create_app
     from starlette.testclient import TestClient
+
+    from glsim.server import create_app
 
     app = create_app(
         num_validators=1, llm_provider=None, use_browser=False, verbose=True
@@ -824,6 +826,7 @@ def test_gen_call_write_restores_storage(client, tmp_path, fail_after_write):
 def test_gltest_write_call_preserves_storage(client, monkeypatch):
     from genlayer_py.chains import localnet
     from genlayer_py.client import GenLayerClient
+
     from gltest.contracts.contract import Contract
 
     address = _deploy_simple(client, "original")

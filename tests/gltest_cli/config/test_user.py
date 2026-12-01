@@ -1,22 +1,23 @@
+from pathlib import Path
+from unittest.mock import MagicMock, mock_open, patch
+
 import pytest
 import yaml
-from unittest.mock import patch, mock_open
+
+from gltest_cli.config.constants import DEFAULT_RPC_URL, PRESET_CHAINS, TESTNET_CHAINS
+from gltest_cli.config.types import NetworkConfigData, PathConfig, UserConfig
 from gltest_cli.config.user import (
+    DEFAULT_ARTIFACTS_DIR,
+    DEFAULT_CONTRACTS_DIR,
+    DEFAULT_ENVIRONMENT,
+    DEFAULT_NETWORK,
+    VALID_ROOT_KEYS,
     get_default_user_config,
     load_user_config,
-    validate_raw_user_config,
     transform_raw_to_user_config_with_defaults,
     user_config_exists,
-    VALID_ROOT_KEYS,
-    DEFAULT_NETWORK,
-    DEFAULT_ENVIRONMENT,
-    DEFAULT_CONTRACTS_DIR,
-    DEFAULT_ARTIFACTS_DIR,
+    validate_raw_user_config,
 )
-from gltest_cli.config.constants import DEFAULT_RPC_URL, PRESET_CHAINS, TESTNET_CHAINS
-from gltest_cli.config.types import UserConfig, NetworkConfigData, PathConfig
-from unittest.mock import MagicMock
-from pathlib import Path
 
 # Test data
 VALID_CONFIG = {
@@ -60,7 +61,7 @@ def test_get_default_user_config():
     assert all(key in config.__dict__ for key in VALID_ROOT_KEYS)
 
     # Check networks
-    assert DEFAULT_NETWORK == config.default_network
+    assert config.default_network == DEFAULT_NETWORK
     assert DEFAULT_NETWORK in config.networks
 
     # Check network configuration
@@ -288,7 +289,7 @@ def test_load_user_config(mock_load_dotenv, mock_file):
     config = load_user_config("dummy_path")
 
     # Check if file was opened
-    mock_file.assert_called_once_with("dummy_path", "r")
+    mock_file.assert_called_once_with("dummy_path")
 
     # Check if environment was loaded
     mock_load_dotenv.assert_called_once_with(

@@ -1,5 +1,6 @@
 import inspect
-from typing import Any, Callable, Literal
+from collections.abc import Callable
+from typing import Any, Literal
 
 from gltest.types import ProtocolTransactionStatus
 

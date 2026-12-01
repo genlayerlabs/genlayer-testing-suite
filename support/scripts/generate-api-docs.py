@@ -144,7 +144,7 @@ def main():
     )
 
     # Validators
-    from gltest.validators import ValidatorFactory, Validator
+    from gltest.validators import Validator, ValidatorFactory
 
     integration += generate_class_doc(
         ValidatorFactory,
@@ -168,10 +168,10 @@ def main():
     # === direct.md ===
     from gltest.direct import VMContext
     from gltest.direct.loader import (
-        deploy_contract,
-        load_contract_class,
         create_address,
         create_test_addresses,
+        deploy_contract,
+        load_contract_class,
     )
 
     direct = "# Direct Mode Testing\n\n"

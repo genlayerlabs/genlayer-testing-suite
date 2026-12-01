@@ -8,7 +8,6 @@ def extract_contract_address(receipt: GenLayerTransaction) -> str:
         and "contract_address" in receipt["tx_data_decoded"]
     ):
         return receipt["tx_data_decoded"]["contract_address"]
-    elif "data" in receipt and "contract_address" in receipt["data"]:
+    if "data" in receipt and "contract_address" in receipt["data"]:
         return receipt["data"]["contract_address"]
-    else:
-        raise ValueError("Transaction receipt missing contract address")
+    raise ValueError("Transaction receipt missing contract address")

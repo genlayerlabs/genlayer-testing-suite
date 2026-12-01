@@ -7,15 +7,14 @@ are fixed.
 from __future__ import annotations
 
 import io
-import json
 import sys
 import tarfile
 from pathlib import Path
 
 import pytest
 import rlp
-
 from genlayer_py.abi import calldata
+
 from gltest.direct import sdk_loader
 
 STORAGE_CONTRACT = str(Path(__file__).parent / "examples" / "contracts" / "storage.py")
@@ -23,8 +22,9 @@ STORAGE_CONTRACT = str(Path(__file__).parent / "examples" / "contracts" / "stora
 
 @pytest.fixture
 def glsim_client():
-    from glsim.server import create_app
     from starlette.testclient import TestClient
+
+    from glsim.server import create_app
 
     app = create_app(
         num_validators=1,

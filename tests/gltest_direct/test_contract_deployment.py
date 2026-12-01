@@ -4,8 +4,9 @@ Integration tests for direct contract deployment.
 Tests deploying actual contracts using the pytest fixtures.
 """
 
-import pytest
 from pathlib import Path
+
+import pytest
 
 CONTRACTS_DIR = Path(__file__).parent.parent / "examples" / "contracts"
 

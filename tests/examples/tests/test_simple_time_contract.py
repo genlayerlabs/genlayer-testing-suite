@@ -1,6 +1,7 @@
+from datetime import UTC, datetime, timedelta
+
 from gltest import get_contract_factory
-from datetime import datetime, timedelta, timezone
-from gltest.assertions import tx_execution_succeeded, tx_execution_failed
+from gltest.assertions import tx_execution_failed, tx_execution_succeeded
 
 
 def test_simple_time_contract():
@@ -9,7 +10,7 @@ def test_simple_time_contract():
     factory = get_contract_factory("SimpleTimeContract")
 
     # Test 1: Deploy with past start date (10 days ago)
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     past_date = (now - timedelta(days=10)).isoformat()
     contract = factory.deploy(args=[past_date])
 

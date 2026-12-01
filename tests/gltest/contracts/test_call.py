@@ -3,11 +3,11 @@ from unittest.mock import Mock
 
 import pytest
 from eth_account import Account
-from genlayer_py.types import SimConfig
 from genlayer_py.abi import calldata
 from genlayer_py.chains import testnet_bradbury as bradbury
 from genlayer_py.client import GenLayerClient
 from genlayer_py.exceptions import GenLayerError
+from genlayer_py.types import SimConfig
 
 from gltest.contracts.contract import Contract
 from gltest.types import TransactionHashVariant

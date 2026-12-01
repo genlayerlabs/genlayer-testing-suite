@@ -10,13 +10,13 @@ Handles:
 
 from __future__ import annotations
 
+import functools
+import hashlib
+import importlib.util
 import sys
 import typing
-import hashlib
-import functools
-import importlib.util
 from pathlib import Path
-from typing import Any, Optional, Type, TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from .vm import VMContext
@@ -43,9 +43,9 @@ _DIRECT_IGNORED_TX_KWARGS = {
 
 def load_contract_class(
     contract_path: Path,
-    vm: "VMContext",
-    sdk_version: Optional[str] = None,
-) -> Type[Any]:
+    vm: VMContext,
+    sdk_version: str | None = None,
+) -> type[Any]:
     """
     Load a contract class from file.
 
@@ -87,9 +87,9 @@ def load_contract_class(
 
 def deploy_contract(
     contract_path: Path,
-    vm: "VMContext",
+    vm: VMContext,
     *args: Any,
-    sdk_version: Optional[str] = None,
+    sdk_version: str | None = None,
     **kwargs: Any,
 ) -> Any:
     """Deploy a contract and return an instance."""
@@ -274,7 +274,7 @@ def _validate_pickling(fn: Any, label: str) -> None:
         )
 
 
-def _inject_message_to_fd0(vm: "VMContext") -> None:
+def _inject_message_to_fd0(vm: VMContext) -> None:
     """Inject message context by replacing stdin (fd 0) with encoded message."""
     import os
     import tempfile
@@ -358,7 +358,7 @@ def _load_module(contract_path: Path) -> Any:
     return module
 
 
-def _find_contract_class(module: Any) -> Optional[Type[Any]]:
+def _find_contract_class(module: Any) -> type[Any] | None:
     """Find the contract class in a module."""
     import dataclasses
 
@@ -502,8 +502,8 @@ def _make_contract_proxy(instance: Any) -> Any:
 
 
 def _allocate_contract(
-    contract_cls: Type[Any],
-    vm: "VMContext",
+    contract_cls: type[Any],
+    vm: VMContext,
     *args: Any,
     **kwargs: Any,
 ) -> Any:

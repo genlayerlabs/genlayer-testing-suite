@@ -7,28 +7,28 @@ import re
 import traceback
 from contextlib import asynccontextmanager
 from dataclasses import asdict
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from .state import DEFAULT_CHAIN_ID, StateStore, Transaction, TxStatus
-from .engine import SimEngine
 from .consensus import run_consensus
+from .engine import SimEngine
+from .state import DEFAULT_CHAIN_ID, StateStore, Transaction, TxStatus
 from .tx_decoder import (
-    decode_raw_transaction,
-    decode_genlayer_payload,
-    decode_gen_call_data,
-    decode_calldata_bytes,
-    encode_calldata_result,
-    encode_result_bytes,
-    encode_error_bytes,
-    pad_address,
-    NEW_TRANSACTION_TOPIC,
-    CONSENSUS_CONTRACT_ADDR,
     ADDRESS_ZERO,
+    CONSENSUS_CONTRACT_ADDR,
+    NEW_TRANSACTION_TOPIC,
+    decode_calldata_bytes,
+    decode_gen_call_data,
+    decode_genlayer_payload,
+    decode_raw_transaction,
+    encode_calldata_result,
+    encode_error_bytes,
+    encode_result_bytes,
+    pad_address,
 )
 
 # ---------------------------------------------------------------------------
@@ -312,9 +312,7 @@ def _rpc_eth_get_block_by_number(
 
     block_hash = f"0x{block_number:064x}"
     parent_hash = f"0x{max(block_number - 1, 0):064x}"
-    effective_now = datetime.now(timezone.utc) + timedelta(
-        seconds=state._time_offset_seconds
-    )
+    effective_now = datetime.now(UTC) + timedelta(seconds=state._time_offset_seconds)
     timestamp_hex = hex(int(effective_now.timestamp()))
 
     block_txs = sorted(
@@ -780,9 +778,7 @@ def _rpc_eth_get_transaction_by_hash(
     status_name = tx.status.value  # "FINALIZED", "PENDING", "FAILED"
     tx_type = 0 if tx.type == "deploy" else 2
 
-    effective_now = datetime.now(timezone.utc) + timedelta(
-        seconds=state._time_offset_seconds
-    )
+    effective_now = datetime.now(UTC) + timedelta(seconds=state._time_offset_seconds)
     now = effective_now.isoformat()
     fee_accounting = _fee_accounting_for_tx(tx)
 
@@ -1287,7 +1283,7 @@ def create_app(
     web_handler = None
     llm_handler = None
     try:
-        from .live_io import create_web_handler, create_llm_handler
+        from .live_io import create_llm_handler, create_web_handler
 
         web_handler = create_web_handler(use_browser=use_browser)
         llm_handler = create_llm_handler(provider_config=llm_provider)

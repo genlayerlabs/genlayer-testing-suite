@@ -1,9 +1,9 @@
-from gltest import get_contract_factory
-from gltest.assertions import tx_execution_succeeded
-from gltest import get_validator_factory
-from gltest.types import MockedWebResponse
 import json
 import urllib.parse
+
+from gltest import get_contract_factory, get_validator_factory
+from gltest.assertions import tx_execution_succeeded
+from gltest.types import MockedWebResponse
 
 
 def get_username_url(username: str) -> str:

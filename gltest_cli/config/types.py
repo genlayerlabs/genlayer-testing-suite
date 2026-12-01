@@ -1,15 +1,16 @@
 from copy import deepcopy
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Dict, List, Optional
+
 from genlayer_py.types import GenLayerChain
-from gltest_cli.config.constants import PRECONFIGURED_NETWORKS
+
 from gltest_cli.config.constants import (
+    CHAINS,
+    DEFAULT_FEE_PROFILE_HEADROOM,
+    DEFAULT_LEADER_ONLY,
     DEFAULT_WAIT_INTERVAL,
     DEFAULT_WAIT_RETRIES,
-    DEFAULT_LEADER_ONLY,
-    DEFAULT_FEE_PROFILE_HEADROOM,
-    CHAINS,
+    PRECONFIGURED_NETWORKS,
     PRESET_CHAINS,
     STUDIO_CHAINS,
 )
@@ -17,28 +18,28 @@ from gltest_cli.config.constants import (
 
 @dataclass
 class PluginConfig:
-    contracts_dir: Optional[Path] = None
-    artifacts_dir: Optional[Path] = None
-    rpc_url: Optional[str] = None
-    default_wait_interval: Optional[int] = None
-    default_wait_retries: Optional[int] = None
-    network_name: Optional[str] = None
+    contracts_dir: Path | None = None
+    artifacts_dir: Path | None = None
+    rpc_url: str | None = None
+    default_wait_interval: int | None = None
+    default_wait_retries: int | None = None
+    network_name: str | None = None
     leader_only: bool = False
-    chain_type: Optional[str] = None
-    fee_profile_path: Optional[Path] = None
-    fee_profile_headroom: Optional[float] = None
+    chain_type: str | None = None
+    fee_profile_path: Path | None = None
+    fee_profile_headroom: float | None = None
 
 
 @dataclass
 class NetworkConfigData:
-    id: Optional[int] = None
-    url: Optional[str] = None
-    accounts: Optional[List[str]] = None
-    from_account: Optional[str] = None
+    id: int | None = None
+    url: str | None = None
+    accounts: list[str] | None = None
+    from_account: str | None = None
     leader_only: bool = False
-    default_wait_interval: Optional[int] = None
-    default_wait_retries: Optional[int] = None
-    chain_type: Optional[str] = None
+    default_wait_interval: int | None = None
+    default_wait_retries: int | None = None
+    chain_type: str | None = None
 
     def __post_init__(self):
         if self.id is not None and not isinstance(self.id, int):
@@ -68,8 +69,8 @@ class NetworkConfigData:
 
 @dataclass
 class PathConfig:
-    contracts: Optional[Path] = None
-    artifacts: Optional[Path] = None
+    contracts: Path | None = None
+    artifacts: Path | None = None
 
     def __post_init__(self):
         if self.contracts is not None and not isinstance(self.contracts, (str, Path)):
@@ -80,10 +81,10 @@ class PathConfig:
 
 @dataclass
 class UserConfig:
-    networks: Dict[str, NetworkConfigData] = field(default_factory=dict)
+    networks: dict[str, NetworkConfigData] = field(default_factory=dict)
     paths: PathConfig = field(default_factory=PathConfig)
-    environment: Optional[str] = None
-    default_network: Optional[str] = None
+    environment: str | None = None
+    default_network: str | None = None
 
     def __post_init__(self):
         if not isinstance(self.networks, dict):
@@ -131,7 +132,7 @@ class GeneralConfig:
         artifacts_dir = self.get_artifacts_dir()
         return artifacts_dir / "analysis"
 
-    def get_networks_keys(self) -> List[str]:
+    def get_networks_keys(self) -> list[str]:
         return list(self.user_config.networks.keys())
 
     def get_rpc_url(self) -> str:
@@ -144,12 +145,12 @@ class GeneralConfig:
             )
         return self.user_config.networks[network_name].url
 
-    def get_default_account_key(self, network_name: Optional[str] = None) -> str:
+    def get_default_account_key(self, network_name: str | None = None) -> str:
         if network_name is not None:
             return self.user_config.networks[network_name].from_account
         return self.user_config.networks[self.user_config.default_network].from_account
 
-    def get_accounts_keys(self, network_name: Optional[str] = None) -> List[str]:
+    def get_accounts_keys(self, network_name: str | None = None) -> list[str]:
         if network_name is not None:
             return self.user_config.networks[network_name].accounts
         return self.user_config.networks[self.user_config.default_network].accounts
@@ -250,7 +251,7 @@ class GeneralConfig:
             return network_config.leader_only
         return DEFAULT_LEADER_ONLY
 
-    def get_fee_profile_path(self) -> Optional[Path]:
+    def get_fee_profile_path(self) -> Path | None:
         return self.plugin_config.fee_profile_path
 
     def get_fee_profile_headroom(self) -> float:

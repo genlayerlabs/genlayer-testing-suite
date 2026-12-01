@@ -1,27 +1,29 @@
 import os
-import yaml
 import re
-from dotenv import load_dotenv
-from pathlib import Path
-from functools import lru_cache
 from dataclasses import replace
+from functools import lru_cache
+from pathlib import Path
+
+import yaml
+from dotenv import load_dotenv
+
 from gltest.accounts import create_accounts
 from gltest_cli.config.constants import (
-    GLTEST_CONFIG_FILE,
-    DEFAULT_NETWORK,
-    DEFAULT_ENVIRONMENT,
-    DEFAULT_CONTRACTS_DIR,
+    CHAINS,
     DEFAULT_ARTIFACTS_DIR,
-    PRECONFIGURED_NETWORKS,
+    DEFAULT_CONTRACTS_DIR,
+    DEFAULT_ENVIRONMENT,
+    DEFAULT_LEADER_ONLY,
+    DEFAULT_NETWORK,
     DEFAULT_WAIT_INTERVAL,
     DEFAULT_WAIT_RETRIES,
-    DEFAULT_LEADER_ONLY,
-    CHAINS,
+    GLTEST_CONFIG_FILE,
+    PRECONFIGURED_NETWORKS,
     PRESET_CHAINS,
     STUDIO_CHAINS,
     TESTNET_CHAINS,
 )
-from gltest_cli.config.types import UserConfig, NetworkConfigData, PathConfig
+from gltest_cli.config.types import NetworkConfigData, PathConfig, UserConfig
 
 VALID_ROOT_KEYS = ["networks", "paths", "environment"]
 VALID_NETWORK_KEYS = [
@@ -92,9 +94,9 @@ def resolve_env_vars(obj):
                 ) from e
 
         return re.sub(r"\${(\w+)}", replace_env_var, obj)
-    elif isinstance(obj, dict):
+    if isinstance(obj, dict):
         return {k: resolve_env_vars(v) for k, v in obj.items()}
-    elif isinstance(obj, list):
+    if isinstance(obj, list):
         return [resolve_env_vars(i) for i in obj]
     return obj
 
@@ -204,7 +206,7 @@ def validate_raw_user_config(config: dict):
 
 
 def load_user_config(path: str) -> UserConfig:
-    with open(path, "r") as f:
+    with open(path) as f:
         raw_config = yaml.safe_load(f) or {}
     validate_raw_user_config(raw_config)
     load_dotenv(

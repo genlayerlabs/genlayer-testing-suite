@@ -1,9 +1,9 @@
 import json
 import math
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any
 
 from gltest.logging import logger
 from gltest_cli.config.general import get_general_config
@@ -27,28 +27,28 @@ ALLOCATION_KEY_MAPPING = {
 
 class FeeProfileCollector:
     def __init__(self):
-        self._deploy: Dict[str, int] = {}
-        self._methods: Dict[str, Dict[str, int]] = {}
+        self._deploy: dict[str, int] = {}
+        self._methods: dict[str, dict[str, int]] = {}
         self._warned_malformed = False
 
-    def record_deploy(self, receipt: Dict[str, Any]) -> None:
+    def record_deploy(self, receipt: dict[str, Any]) -> None:
         observation = self._extract_observation(receipt)
         if observation is not None:
             self._record_max(self._deploy, observation)
 
-    def record_method(self, method_name: str, receipt: Dict[str, Any]) -> None:
+    def record_method(self, method_name: str, receipt: dict[str, Any]) -> None:
         observation = self._extract_observation(receipt)
         if observation is not None:
             method_values = self._methods.setdefault(method_name, {})
             self._record_max(method_values, observation)
 
     def build_profile(
-        self, network: str, headroom: float, chain_id: Optional[int] = None
-    ) -> Dict[str, Any]:
-        profile: Dict[str, Any] = {
+        self, network: str, headroom: float, chain_id: int | None = None
+    ) -> dict[str, Any]:
+        profile: dict[str, Any] = {
             "version": 1,
             "network": network,
-            "measuredAt": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "measuredAt": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
         }
         if chain_id is not None:
             profile["chainId"] = chain_id
@@ -65,8 +65,8 @@ class FeeProfileCollector:
         path: Path,
         network: str,
         headroom: float,
-        chain_id: Optional[int] = None,
-    ) -> Dict[str, Any]:
+        chain_id: int | None = None,
+    ) -> dict[str, Any]:
         profile = self.build_profile(
             network=network, headroom=headroom, chain_id=chain_id
         )
@@ -79,8 +79,8 @@ class FeeProfileCollector:
         return bool(self._deploy or self._methods)
 
     def _extract_observation(
-        self, receipt: Optional[Dict[str, Any]]
-    ) -> Optional[Dict[str, int]]:
+        self, receipt: dict[str, Any] | None
+    ) -> dict[str, int] | None:
         try:
             if not receipt:
                 return None
@@ -120,8 +120,8 @@ class FeeProfileCollector:
             return None
 
     def _extract_legacy_fee_observation(
-        self, receipt: Dict[str, Any]
-    ) -> Optional[Dict[str, int]]:
+        self, receipt: dict[str, Any]
+    ) -> dict[str, int] | None:
         fees = self._dict_or_none(receipt.get("fees"))
         if not fees:
             return None
@@ -138,15 +138,15 @@ class FeeProfileCollector:
         return observation
 
     def _extract_distribution_observation(
-        self, accounting: Dict[str, Any]
-    ) -> Dict[str, int]:
+        self, accounting: dict[str, Any]
+    ) -> dict[str, int]:
         for candidate in self._distribution_candidates(accounting):
             distribution = self._dict_or_none(candidate)
             if distribution:
                 return self._allocation_observation(distribution)
         return {}
 
-    def _distribution_candidates(self, accounting: Dict[str, Any]):
+    def _distribution_candidates(self, accounting: dict[str, Any]):
         yield accounting.get("fees_distribution")
         yield accounting.get("feesDistribution")
 
@@ -158,7 +158,7 @@ class FeeProfileCollector:
         if camel_preset:
             yield camel_preset.get("distribution")
 
-    def _allocation_observation(self, distribution: Dict[str, Any]) -> Dict[str, int]:
+    def _allocation_observation(self, distribution: dict[str, Any]) -> dict[str, int]:
         observation = {
             output_key: self._int_value(distribution.get(source_key))
             for output_key, source_key in ALLOCATION_KEY_MAPPING.items()
@@ -171,16 +171,14 @@ class FeeProfileCollector:
             )
         return observation
 
-    def _extract_fee_accounting(
-        self, receipt: Dict[str, Any]
-    ) -> Optional[Dict[str, Any]]:
+    def _extract_fee_accounting(self, receipt: dict[str, Any]) -> dict[str, Any] | None:
         for candidate in self._fee_accounting_candidates(receipt):
             accounting = self._dict_or_none(candidate)
             if accounting:
                 return accounting
         return None
 
-    def _fee_accounting_candidates(self, receipt: Dict[str, Any]):
+    def _fee_accounting_candidates(self, receipt: dict[str, Any]):
         yield receipt.get("fee_accounting")
         yield receipt.get("feeAccounting")
 
@@ -214,7 +212,7 @@ class FeeProfileCollector:
                 yield leader_genvm_result.get("feeAccounting")
 
     @staticmethod
-    def _dict_or_none(value: Any) -> Optional[Dict[str, Any]]:
+    def _dict_or_none(value: Any) -> dict[str, Any] | None:
         return value if isinstance(value, dict) else None
 
     @staticmethod
@@ -222,14 +220,14 @@ class FeeProfileCollector:
         return int(value or 0)
 
     @staticmethod
-    def _record_max(current: Dict[str, int], observation: Dict[str, int]) -> None:
+    def _record_max(current: dict[str, int], observation: dict[str, int]) -> None:
         for key in FEE_KEYS:
             if key not in observation:
                 continue
             current[key] = max(current.get(key, 0), observation[key])
 
     @staticmethod
-    def _apply_headroom(values: Dict[str, int], headroom: float) -> Dict[str, str]:
+    def _apply_headroom(values: dict[str, int], headroom: float) -> dict[str, str]:
         multiplier = Decimal(str(headroom))
         return {
             key: str(
@@ -259,7 +257,7 @@ def fee_profile_enabled() -> bool:
 
 
 def maybe_record_fee_observation(
-    kind: str, receipt: Dict[str, Any], method_name: Optional[str] = None
+    kind: str, receipt: dict[str, Any], method_name: str | None = None
 ) -> None:
     try:
         if not fee_profile_enabled():

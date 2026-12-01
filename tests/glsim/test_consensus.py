@@ -1,8 +1,9 @@
 """Tests for consensus simulation in glsim."""
 
 import json
-import pytest
 from pathlib import Path
+
+import pytest
 
 WEB_CONTRACT = str(Path(__file__).parent / "web_contract.py")
 DISAGREE_CONTRACT = str(Path(__file__).parent / "disagree_contract.py")
@@ -14,8 +15,9 @@ STORAGE_CONTRACT = str(
 @pytest.fixture
 def client_1v():
     """Leader-only (1 validator)."""
-    from glsim.server import create_app
     from starlette.testclient import TestClient
+
+    from glsim.server import create_app
 
     app = create_app(num_validators=1, max_rotations=1)
     with TestClient(app) as c:
@@ -25,8 +27,9 @@ def client_1v():
 @pytest.fixture
 def client_5v():
     """5 validators, 3 max rotations."""
-    from glsim.server import create_app
     from starlette.testclient import TestClient
+
+    from glsim.server import create_app
 
     app = create_app(num_validators=5, max_rotations=3)
     with TestClient(app) as c:
@@ -88,8 +91,9 @@ def test_leader_only_with_nondet(client_1v):
 
 def test_all_agree_with_mocks():
     """With mocks, all validators agree (deterministic)."""
-    from glsim.server import create_app
     from starlette.testclient import TestClient
+
+    from glsim.server import create_app
 
     app = create_app(num_validators=5, max_rotations=3)
     with TestClient(app) as client:
@@ -158,8 +162,9 @@ def test_deterministic_method_all_agree(client_5v):
 
 def test_consensus_module_agree():
     """Unit test: run_consensus with agreeing validators."""
-    from glsim.server import create_app
     from starlette.testclient import TestClient
+
+    from glsim.server import create_app
 
     app = create_app(num_validators=5, max_rotations=3)
     with TestClient(app) as client:
@@ -189,9 +194,10 @@ def test_consensus_module_agree():
 
 def test_consensus_direct_disagree():
     """Unit test: consensus module with disagreeing validator_fn."""
-    from glsim.consensus import run_consensus, ConsensusResult
-    from glsim.server import create_app
     from starlette.testclient import TestClient
+
+    from glsim.consensus import run_consensus
+    from glsim.server import create_app
 
     app = create_app(num_validators=5, max_rotations=2)
     with TestClient(app):
@@ -227,8 +233,9 @@ def _deploy_via_engine(engine, contract_path, args=None):
 
 def test_consensus_votes_in_response():
     """Verify eth_getTransactionByHash returns real consensus votes."""
-    from glsim.server import create_app
     from starlette.testclient import TestClient
+
+    from glsim.server import create_app
 
     app = create_app(num_validators=3, max_rotations=1)
     with TestClient(app) as client:
@@ -242,8 +249,8 @@ def test_consensus_votes_in_response():
         state = app.state.store
 
         from glsim.consensus import run_consensus
+        from glsim.state import Transaction
         from glsim.tx_decoder import encode_calldata_result, encode_result_bytes
-        from glsim.state import Transaction, TxStatus
 
         tx = Transaction(
             hash=state.generate_tx_hash("test"),

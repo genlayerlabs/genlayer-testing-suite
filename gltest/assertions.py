@@ -1,5 +1,6 @@
 import re
-from typing import Any, Optional
+from typing import Any
+
 from genlayer_py.types import GenLayerTransaction
 
 try:
@@ -13,14 +14,14 @@ ACCEPTED_LIFECYCLE_OUTCOMES = {None, "accepted"}
 SUCCESS_RESULTS = {"FINISHED_WITH_RETURN", "1"}
 
 
-def _string_value(value: Any) -> Optional[str]:
+def _string_value(value: Any) -> str | None:
     if value is None:
         return None
     enum_value = getattr(value, "value", value)
     return str(enum_value)
 
 
-def _accepted_lifecycle(result: GenLayerTransaction) -> Optional[bool]:
+def _accepted_lifecycle(result: GenLayerTransaction) -> bool | None:
     """Read the layered lifecycle, or None when the receipt has none."""
     lifecycle = result.get("lifecycle")
     if not isinstance(lifecycle, dict):
@@ -42,7 +43,7 @@ def _has_accepted_status(result: GenLayerTransaction) -> bool:
     return status is not None and status.upper() in ACCEPTED_STATUSES
 
 
-def _leader_receipt(result: GenLayerTransaction) -> Optional[dict]:
+def _leader_receipt(result: GenLayerTransaction) -> dict | None:
     consensus_data = result.get("consensus_data")
     if not isinstance(consensus_data, dict):
         return None
@@ -79,8 +80,8 @@ def _has_successful_execution(result: GenLayerTransaction) -> bool:
 
 def tx_execution_succeeded(
     result: GenLayerTransaction,
-    match_std_out: Optional[str] = None,
-    match_std_err: Optional[str] = None,
+    match_std_out: str | None = None,
+    match_std_err: str | None = None,
 ) -> bool:
     if not _has_successful_execution(result):
         return False
@@ -114,7 +115,7 @@ def tx_execution_succeeded(
 
 def tx_execution_failed(
     result: GenLayerTransaction,
-    match_std_out: Optional[str] = None,
-    match_std_err: Optional[str] = None,
+    match_std_out: str | None = None,
+    match_std_err: str | None = None,
 ) -> bool:
     return not tx_execution_succeeded(result, match_std_out, match_std_err)
