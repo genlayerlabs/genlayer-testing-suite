@@ -552,7 +552,7 @@ def _rpc_eth_send_raw_transaction(
             calldata_bytes = encode_calldata_result(constructor_args)
         tx.calldata_bytes = calldata_bytes
 
-        def execute_fn():
+        def execute_deploy() -> tuple[Any, bytes]:
             nonlocal captured_triggered_ops
             engine.reset_triggered_ops()
             addr, _ = engine.deploy_from_code(code_bytes, calldata_bytes, sender)
@@ -560,7 +560,7 @@ def _rpc_eth_send_raw_transaction(
             return addr, b""
 
         consensus = run_consensus(
-            engine, execute_fn, engine.num_validators, engine.max_rotations
+            engine, execute_deploy, engine.num_validators, engine.max_rotations
         )
         tx.status = consensus.status
         if consensus.error:
@@ -579,7 +579,7 @@ def _rpc_eth_send_raw_transaction(
         calldata_bytes = encode_calldata_result(call_data)
         tx.calldata_bytes = calldata_bytes
 
-        def execute_fn():
+        def execute_call() -> tuple[Any, bytes]:
             nonlocal captured_triggered_ops
             engine.reset_triggered_ops()
             result, _ = engine.call_from_calldata(recipient, calldata_bytes, sender)
@@ -587,7 +587,7 @@ def _rpc_eth_send_raw_transaction(
             return result, encode_result_bytes(result)
 
         consensus = run_consensus(
-            engine, execute_fn, engine.num_validators, engine.max_rotations
+            engine, execute_call, engine.num_validators, engine.max_rotations
         )
         tx.status = consensus.status
         if consensus.error:
@@ -909,6 +909,8 @@ def _rpc_sim_call_sdk(state: StateStore, engine: SimEngine, params: dict) -> Any
         data_hex = req.get("data")
         sender = req.get("from")
         sim_config = req.get("sim_config")
+        if not isinstance(to, str) or not isinstance(data_hex, str):
+            raise ValueError("'to' and 'data' must be hex strings")
 
         calldata_bytes, _leader_only = decode_gen_call_data(data_hex)
         cd = decode_calldata_bytes(calldata_bytes)
@@ -938,7 +940,9 @@ def _rpc_sim_call_sdk(state: StateStore, engine: SimEngine, params: dict) -> Any
         # Return a simplified transaction receipt
         calldata_b64 = base64.b64encode(calldata_bytes).decode()
         result_b64 = base64.b64encode(result_bytes).decode()
-        fees = req.get("fees") if isinstance(req.get("fees"), dict) else {}
+        fees = req.get("fees")
+        if not isinstance(fees, dict):
+            fees = {}
         fee_accounting = _fee_accounting_from_parts(
             fee_value=fees.get("feeValue", fees.get("fee_value", req.get("value", 0))),
             fees_distribution=fees.get("distribution"),
@@ -985,7 +989,9 @@ def _rpc_sim_estimate_transaction_fees(
             "sim_estimateTransactionFees requires SDK-format sim_call params"
         )
 
-    fees = req.get("fees") if isinstance(req.get("fees"), dict) else {}
+    fees = req.get("fees")
+    if not isinstance(fees, dict):
+        fees = {}
     distribution = fees.get("distribution") or {}
     message_allocations = (
         fees.get("messageAllocations") or fees.get("message_allocations") or []
@@ -1049,9 +1055,9 @@ def _rpc_sim_install_mocks(state: StateStore, engine: SimEngine, params: dict) -
 def _rpc_sim_get_mocks(state: StateStore, engine: SimEngine, params: dict) -> Any:
     """Return currently installed persistent mocks."""
     return {
-        "llm": dict(getattr(engine, "_persistent_llm_mocks", {})),
-        "web": dict(getattr(engine, "_persistent_web_mocks", {})),
-        "strict": bool(getattr(engine.vm, "_strict_mock_mode", False)),
+        "llm": dict(engine._persistent_llm_mocks),
+        "web": dict(engine._persistent_web_mocks),
+        "strict": engine.vm._strict_mock_mode,
     }
 
 
@@ -1192,9 +1198,9 @@ def _clear_sim_config_mocks(engine: SimEngine) -> None:
 
 def _reinstall_persistent_mocks(engine: SimEngine) -> None:
     """Re-apply persistent mocks set via sim_installMocks."""
-    for pattern, resp in getattr(engine, "_persistent_llm_mocks", {}).items():
+    for pattern, resp in engine._persistent_llm_mocks.items():
         engine.vm.mock_llm(pattern, resp)
-    for url_pat, resp in getattr(engine, "_persistent_web_mocks", {}).items():
+    for url_pat, resp in engine._persistent_web_mocks.items():
         engine.vm.mock_web(url_pat, resp)
 
 
@@ -1291,9 +1297,13 @@ def create_app(
         pass
 
     state = StateStore(chain_id=chain_id, seed=seed)
-    engine = SimEngine(state, web_handler=web_handler, llm_handler=llm_handler)
-    engine.num_validators = num_validators
-    engine.max_rotations = max_rotations
+    engine = SimEngine(
+        state,
+        web_handler=web_handler,
+        llm_handler=llm_handler,
+        num_validators=num_validators,
+        max_rotations=max_rotations,
+    )
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):

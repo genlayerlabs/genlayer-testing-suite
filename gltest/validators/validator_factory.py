@@ -2,7 +2,7 @@ from copy import deepcopy
 from dataclasses import dataclass
 from typing import Any
 
-from gltest.types import MockedLLMResponse, MockedWebResponse
+from gltest.types import MockedLLMResponse, MockedWebResponse, ValidatorConfig
 
 
 @dataclass
@@ -19,8 +19,8 @@ class Validator:
     mock_llm_response: MockedLLMResponse | None
     mock_web_response: MockedWebResponse | None
 
-    def to_dict(self) -> dict[str, Any]:
-        normal_config = {
+    def to_dict(self) -> ValidatorConfig:
+        normal_config: ValidatorConfig = {
             "stake": self.stake,
             "provider": self.provider,
             "model": self.model,

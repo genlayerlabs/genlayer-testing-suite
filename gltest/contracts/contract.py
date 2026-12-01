@@ -1,11 +1,12 @@
 import base64
 import inspect
 import types
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from typing import Any, Literal, cast
+from typing import TYPE_CHECKING, Any, Literal, Protocol, cast
 
 from eth_account.signers.local import LocalAccount
+from eth_typing import HexStr
 from genlayer_py.abi import calldata
 from genlayer_py.exceptions import GenLayerError
 from genlayer_py.types import SimConfig
@@ -14,7 +15,6 @@ from gltest.clients import get_gl_client
 from gltest.fees import maybe_record_fee_observation
 from gltest.types import (
     CalldataEncodable,
-    GenLayerTransaction,
     ProtocolTransactionStatus,
     TransactionContext,
     TransactionHashVariant,
@@ -26,7 +26,15 @@ from .stats_collector import SimulationConfig, StatsCollector
 from .wait import wait_for_transaction_receipt, wait_until_from_status
 
 
-def _fees_with_value(fees: dict[str, Any] | None, fee_value: int | None):
+class SchemaMethod(Protocol):
+    def __call__(
+        self, args: list[CalldataEncodable] | None = None
+    ) -> ContractFunction: ...
+
+
+def _fees_with_value(
+    fees: dict[str, Any] | None, fee_value: int | None
+) -> dict[str, Any] | None:
     if fee_value is None:
         return fees
     return {**(fees or {}), "feeValue": fee_value}
@@ -36,7 +44,7 @@ def _fee_kwargs(
     call: Callable,
     fees: dict[str, Any] | None,
     fee_value: int | None,
-):
+) -> dict[str, Any]:
     if "fee_value" in inspect.signature(call).parameters:
         return {"fees": fees, "fee_value": fee_value}
     return {"fees": _fees_with_value(fees, fee_value)}
@@ -56,7 +64,7 @@ def read_contract_wrapper(
     self,
     method_name: str,
     args: list[CalldataEncodable] | None = None,
-) -> Any:
+) -> ContractFunction:
     """
     Wrapper to the contract read method.
     """
@@ -86,9 +94,10 @@ def _decode_simulation_result(receipt: dict[str, Any]) -> Any:
     """Decode Studio's execution receipt or glsim's legacy leader receipt."""
     studio_receipt = "execution_result" in receipt
     if not studio_receipt:
-        receipt = receipt["consensus_data"]["leader_receipt"]
-        if isinstance(receipt, list):
-            receipt = receipt[0]
+        leader_receipt = receipt["consensus_data"]["leader_receipt"]
+        if isinstance(leader_receipt, list):
+            leader_receipt = leader_receipt[0]
+        receipt = leader_receipt
     result = base64.b64decode(receipt["result"], validate=True)
     status = receipt["execution_result"]
     if status != "SUCCESS" or (studio_receipt and (not result or result[0] != 0)):
@@ -101,7 +110,7 @@ def write_contract_wrapper(
     self,
     method_name: str,
     args: list[CalldataEncodable] | None = None,
-) -> GenLayerTransaction:
+) -> ContractFunction:
     """
     Wrapper to the contract write method.
     """
@@ -251,13 +260,17 @@ class Contract:
 
     address: str
     account: LocalAccount | None = None
-    _schema: dict[str, Any] | None = None
+    _schema: Mapping[str, Any] | None = None
+
+    if TYPE_CHECKING:
+        # Schema methods are set per instance by _build_methods_from_schema
+        def __getattr__(self, name: str) -> SchemaMethod: ...
 
     @classmethod
     def new(
         cls,
         address: str,
-        schema: dict[str, Any],
+        schema: Mapping[str, Any],
         account: LocalAccount | None = None,
     ) -> "Contract":
         """
@@ -321,7 +334,7 @@ class Contract:
         )
         client = get_gl_client()
         client.appeal_transaction(
-            transaction_id=tx_hash,
+            transaction_id=HexStr(tx_hash),
             account=self.account,
             value=value,
         )

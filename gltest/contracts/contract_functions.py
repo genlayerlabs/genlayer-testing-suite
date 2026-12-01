@@ -27,6 +27,8 @@ class ContractFunction:
         fee_value: int | None = None,
     ):
         """Read a view method or preview a write on a simulation-capable chain."""
+        if self.call_method is None:
+            raise ValueError(f"Method {self.method_name!r} cannot be called")
         if self.read_only:
             if value != 0 or fees is not None or fee_value is not None:
                 raise ValueError("Value and fee options require a write method")
@@ -57,7 +59,7 @@ class ContractFunction:
         transaction_context: TransactionContext | None = None,
     ):
         """Executes a state-changing contract method through consensus. Returns the transaction receipt."""
-        if self.read_only:
+        if self.read_only or self.transact_method is None:
             raise ValueError("Cannot transact read-only method")
         return self.transact_method(
             value=value,
@@ -84,7 +86,7 @@ class ContractFunction:
         genvm_datetime: str | None = None,
     ):
         """Runs statistical analysis of method behavior across multiple executions."""
-        if self.read_only:
+        if self.read_only or self.analyze_method is None:
             raise ValueError("Cannot analyze read-only method")
         return self.analyze_method(
             provider=provider,

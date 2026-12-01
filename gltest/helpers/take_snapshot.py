@@ -18,9 +18,9 @@ def take_snapshot() -> SnapshotRestorer:
     Take a snapshot of the current blockchain state and return a function to restore the state and the snapshot ID.
     """
     provider = get_gl_provider()
-    snapshot_id = provider.make_request(method="sim_createSnapshot", params=[])[
+    snapshot_id = provider.make_request(method="sim_createSnapshot", params=[]).get(
         "result"
-    ]
+    )
     if not isinstance(snapshot_id, int):
         raise HelperError(
             "Assertion error: the value returned by evm_snapshot should be a int"
@@ -29,7 +29,7 @@ def take_snapshot() -> SnapshotRestorer:
     def restore() -> None:
         reverted = provider.make_request(
             method="sim_restoreSnapshot", params=[snapshot_id]
-        )["result"]
+        ).get("result")
 
         if not isinstance(reverted, bool):
             raise HelperError(

@@ -6,6 +6,7 @@ contracts in simulator mode.
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import os
 from collections.abc import Callable
@@ -37,12 +38,7 @@ def create_web_handler(use_browser: bool = True) -> Callable:
     # Lazy-init state shared across calls
     state: dict[str, Any] = {"browser": None, "context": None, "httpx_client": None}
 
-    _has_playwright = True
-    if use_browser:
-        try:
-            import playwright.sync_api  # noqa: F401
-        except ImportError:
-            _has_playwright = False
+    _has_playwright = use_browser and importlib.util.find_spec("playwright") is not None
 
     def _get_httpx():
         if state["httpx_client"] is None:
@@ -53,7 +49,10 @@ def create_web_handler(use_browser: bool = True) -> Callable:
 
     def _get_browser():
         if state["browser"] is None:
-            from playwright.sync_api import sync_playwright
+            # Optional dependency, checked by _has_playwright
+            from playwright.sync_api import (  # pyright: ignore[reportMissingImports]
+                sync_playwright,
+            )
 
             pw = sync_playwright().start()
             state["_pw"] = pw

@@ -1,5 +1,6 @@
 import json
 import math
+from collections.abc import Mapping
 from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
@@ -31,12 +32,12 @@ class FeeProfileCollector:
         self._methods: dict[str, dict[str, int]] = {}
         self._warned_malformed = False
 
-    def record_deploy(self, receipt: dict[str, Any]) -> None:
+    def record_deploy(self, receipt: Mapping[str, Any]) -> None:
         observation = self._extract_observation(receipt)
         if observation is not None:
             self._record_max(self._deploy, observation)
 
-    def record_method(self, method_name: str, receipt: dict[str, Any]) -> None:
+    def record_method(self, method_name: str, receipt: Mapping[str, Any]) -> None:
         observation = self._extract_observation(receipt)
         if observation is not None:
             method_values = self._methods.setdefault(method_name, {})
@@ -79,7 +80,7 @@ class FeeProfileCollector:
         return bool(self._deploy or self._methods)
 
     def _extract_observation(
-        self, receipt: dict[str, Any] | None
+        self, receipt: Mapping[str, Any] | None
     ) -> dict[str, int] | None:
         try:
             if not receipt:
@@ -120,7 +121,7 @@ class FeeProfileCollector:
             return None
 
     def _extract_legacy_fee_observation(
-        self, receipt: dict[str, Any]
+        self, receipt: Mapping[str, Any]
     ) -> dict[str, int] | None:
         fees = self._dict_or_none(receipt.get("fees"))
         if not fees:
@@ -171,14 +172,16 @@ class FeeProfileCollector:
             )
         return observation
 
-    def _extract_fee_accounting(self, receipt: dict[str, Any]) -> dict[str, Any] | None:
+    def _extract_fee_accounting(
+        self, receipt: Mapping[str, Any]
+    ) -> dict[str, Any] | None:
         for candidate in self._fee_accounting_candidates(receipt):
             accounting = self._dict_or_none(candidate)
             if accounting:
                 return accounting
         return None
 
-    def _fee_accounting_candidates(self, receipt: dict[str, Any]):
+    def _fee_accounting_candidates(self, receipt: Mapping[str, Any]):
         yield receipt.get("fee_accounting")
         yield receipt.get("feeAccounting")
 
@@ -257,7 +260,7 @@ def fee_profile_enabled() -> bool:
 
 
 def maybe_record_fee_observation(
-    kind: str, receipt: dict[str, Any], method_name: str | None = None
+    kind: str, receipt: Mapping[str, Any], method_name: str | None = None
 ) -> None:
     try:
         if not fee_profile_enabled():

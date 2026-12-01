@@ -10,7 +10,10 @@ import json
 import time
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, cast
+
+from eth_typing import ChecksumAddress
+from genlayer_py.types import SimConfig
 
 from gltest.clients import get_gl_client
 from gltest.types import CalldataEncodable
@@ -105,12 +108,12 @@ class StatsCollector:
         self, sim_config: SimulationConfig
     ) -> dict[str, Any]:
         """Execute a single simulation."""
-        config_dict = {}
+        config_dict: dict[str, Any] = {}
 
         if sim_config.genvm_datetime is not None:
             config_dict["genvm_datetime"] = sim_config.genvm_datetime
 
-        validator_info = {
+        validator_info: dict[str, Any] = {
             "provider": sim_config.provider,
             "model": sim_config.model,
         }
@@ -126,11 +129,11 @@ class StatsCollector:
         config_dict["validators"] = [validator_info]
 
         return self.client.simulate_write_contract(
-            address=self.contract_address,
+            address=cast(ChecksumAddress, self.contract_address),
             function_name=self.method_name,
             account=self.account,
             args=self.args,
-            sim_config=config_dict,
+            sim_config=cast(SimConfig, config_dict),
         )
 
     def _create_failed_run(self, run_idx: int, sim_result: dict[str, Any]) -> FailedRun:

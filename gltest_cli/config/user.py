@@ -3,6 +3,7 @@ import re
 from dataclasses import replace
 from functools import lru_cache
 from pathlib import Path
+from typing import Any
 
 import yaml
 from dotenv import load_dotenv
@@ -72,7 +73,7 @@ def get_default_user_config() -> UserConfig:
     )
 
 
-def resolve_env_vars(obj):
+def resolve_env_vars(obj: Any) -> Any:
     if isinstance(obj, str):
 
         def replace_env_var(m):
@@ -226,7 +227,9 @@ def transform_raw_to_user_config_with_defaults(raw_config: dict) -> UserConfig:
     )
 
 
-def _get_overridden_networks(raw_config: dict) -> tuple[dict, str]:
+def _get_overridden_networks(
+    raw_config: dict,
+) -> tuple[dict[str, NetworkConfigData], str | None]:
     default_config = get_default_user_config()
     if "networks" not in raw_config:
         return default_config.networks, default_config.default_network
@@ -303,7 +306,7 @@ def _get_overridden_networks(raw_config: dict) -> tuple[dict, str]:
     return networks_config, user_default_network
 
 
-def _get_overridden_environment(raw_config: dict) -> str:
+def _get_overridden_environment(raw_config: dict) -> str | None:
     default_config = get_default_user_config()
     if "environment" in raw_config:
         return raw_config["environment"]

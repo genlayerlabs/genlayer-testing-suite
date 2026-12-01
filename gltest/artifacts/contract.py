@@ -62,7 +62,7 @@ def search_path_by_class_name(contracts_dir: Path, contract_name: str) -> Path:
 def compute_contract_code(
     main_file_path: Path,
     runner_file_path: Path | None = None,
-) -> str:
+) -> str | bytes:
     """Compute the contract code."""
     # Single file contract
     if runner_file_path is None:
@@ -144,7 +144,7 @@ def _create_contract_definition(
 
 def find_contract_definition_from_name(
     contract_name: str,
-) -> ContractDefinition | None:
+) -> ContractDefinition:
     """
     Search in the contracts directory for a contract definition.
     """

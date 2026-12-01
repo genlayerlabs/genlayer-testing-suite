@@ -1,13 +1,8 @@
-import inspect
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal
 
 from eth_account.signers.local import LocalAccount
-from eth_typing import (
-    Address,
-    ChecksumAddress,
-)
 
 from gltest.artifacts import (
     find_contract_definition_from_name,
@@ -31,20 +26,8 @@ from gltest.types import (
 from gltest.utils import extract_contract_address
 from gltest_cli.config.general import get_general_config
 
-from .contract import Contract, _sim_config
+from .contract import Contract, _fee_kwargs, _sim_config
 from .wait import wait_for_transaction_receipt, wait_until_from_status
-
-
-def _fees_with_value(fees: dict[str, Any] | None, fee_value: int | None):
-    if fee_value is None:
-        return fees
-    return {**(fees or {}), "feeValue": fee_value}
-
-
-def _fee_kwargs(call, fees: dict[str, Any] | None, fee_value: int | None):
-    if "fee_value" in inspect.signature(call).parameters:
-        return {"fees": fees, "fee_value": fee_value}
-    return {"fees": _fees_with_value(fees, fee_value)}
 
 
 @dataclass
@@ -54,7 +37,7 @@ class ContractFactory:
     """
 
     contract_name: str
-    contract_code: str
+    contract_code: str | bytes
 
     @classmethod
     def from_name(
@@ -64,10 +47,6 @@ class ContractFactory:
         Create a ContractFactory instance given the contract name.
         """
         contract_info = find_contract_definition_from_name(contract_name)
-        if contract_info is None:
-            raise ValueError(
-                f"Contract {contract_name} not found in the contracts directory"
-            )
         return cls(
             contract_name=contract_name, contract_code=contract_info.contract_code
         )
@@ -109,8 +88,9 @@ class ContractFactory:
         for label, get_client in clients:
             try:
                 client = get_client()
+                # genlayer-py annotates AnyStr but accepts str | bytes
                 schema = client.get_contract_schema_for_code(
-                    contract_code=self.contract_code
+                    contract_code=self.contract_code  # pyright: ignore[reportArgumentType]
                 )
                 if schema is None:
                     raise ValueError("Client returned no schema")
@@ -126,7 +106,7 @@ class ContractFactory:
 
     def build_contract(
         self,
-        contract_address: Address | ChecksumAddress,
+        contract_address: str,
         account: LocalAccount | None = None,
     ) -> Contract:
         """
@@ -271,9 +251,8 @@ def get_contract_factory(
             "Only one of contract_name or contract_file_path should be provided"
         )
 
-    if contract_name is None and contract_file_path is None:
-        raise ValueError("Either contract_name or contract_file_path must be provided")
-
     if contract_name is not None:
         return ContractFactory.from_name(contract_name)
-    return ContractFactory.from_file_path(contract_file_path)
+    if contract_file_path is not None:
+        return ContractFactory.from_file_path(contract_file_path)
+    raise ValueError("Either contract_name or contract_file_path must be provided")

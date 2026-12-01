@@ -107,9 +107,11 @@ def install_genvm_stubs() -> None:
     """Install stub modules for GenVM-only libraries into sys.modules."""
     # genlayer_embeddings
     mod = types.ModuleType("genlayer_embeddings")
-    mod.VecDB = _VecDB
-    mod.EuclideanDistanceSquared = _EuclideanDistanceSquared
-    mod.SentenceTransformer = _SentenceTransformer
+    mod.__dict__.update(
+        VecDB=_VecDB,
+        EuclideanDistanceSquared=_EuclideanDistanceSquared,
+        SentenceTransformer=_SentenceTransformer,
+    )
     sys.modules["genlayer_embeddings"] = mod
 
 

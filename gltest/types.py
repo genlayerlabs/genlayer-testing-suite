@@ -1,11 +1,13 @@
-from typing import Any, TypedDict
+from typing import Any, NotRequired, TypedDict
 
 from genlayer_py.types import (
     CalldataAddress,
     CalldataEncodable,
     GenLayerTransaction,
     TransactionHashVariant,
+    TransactionLifecycle,
 )
+from genlayer_py.types.transactions import ProtocolTransactionStatus
 
 __all__ = [
     "CalldataAddress",
@@ -22,24 +24,13 @@ __all__ = [
     "ValidatorConfig",
 ]
 
-try:
-    # genlayer-py layers the consumer lifecycle over the raw protocol status.
-    from genlayer_py.types.transactions import ProtocolTransactionStatus
-except ImportError:  # genlayer-py before the lifecycle layering
-    from genlayer_py.types import TransactionStatus as ProtocolTransactionStatus
-
-try:
-    from genlayer_py.types import TransactionLifecycle
-except ImportError:  # genlayer-py before the lifecycle layering
-    TransactionLifecycle = dict[str, Any]
-
 # gltest keeps `TransactionStatus` as part of its own public API for the test
 # suites that already pass it to `wait_transaction_status`. Internal code uses
 # the protocol name; new code should express waits with `wait_until` instead.
 TransactionStatus = ProtocolTransactionStatus
 
 
-class MockedLLMResponse(TypedDict):
+class MockedLLMResponse(TypedDict, total=False):
     """Maps prompts to responses"""
 
     # Prompt -> raw JSON string response
@@ -67,6 +58,7 @@ class MockedWebResponse(TypedDict):
 class ValidatorConfig(TypedDict):
     """Validator information."""
 
+    stake: NotRequired[int]
     provider: str
     model: str
     config: dict[str, Any]

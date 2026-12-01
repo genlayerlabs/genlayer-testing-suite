@@ -46,6 +46,10 @@ def run_consensus(
     if max_rotations < 1:
         max_rotations = 1
 
+    result: Any = None
+    result_bytes = b""
+    error: str | None = None
+    votes: list[str] = []
     for rotation in range(max_rotations):
         # Snapshot for potential rollback
         state_snap = engine.create_snapshot()
@@ -102,7 +106,8 @@ def run_consensus(
 
 def _run_validators(vm, captured, num_validators):
     """Run captured validator_fns for each validator. Returns list of votes."""
-    import genlayer.vm as gl_vm
+    # The GenLayer SDK is downloaded and put on sys.path at runtime
+    import genlayer.vm as gl_vm  # pyright: ignore[reportMissingImports]
 
     votes = []
     for _ in range(num_validators):

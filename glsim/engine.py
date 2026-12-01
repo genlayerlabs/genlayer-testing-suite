@@ -18,6 +18,7 @@ import tempfile
 import threading
 import zipfile
 from collections.abc import Callable
+from contextlib import AbstractContextManager
 from pathlib import Path
 from typing import Any
 
@@ -50,14 +51,21 @@ class SimEngine:
         state: StateStore,
         web_handler: Callable | None = None,
         llm_handler: Callable | None = None,
+        num_validators: int = 1,
+        max_rotations: int = 3,
     ):
         self.state = state
+        self.num_validators = num_validators
+        self.max_rotations = max_rotations
+        # Mocks installed via sim_installMocks, reapplied after each clear
+        self._persistent_llm_mocks: dict[str, Any] = {}
+        self._persistent_web_mocks: dict[str, Any] = {}
         self.vm = VMContext()
         self.vm.sender = create_address("default_deployer")
         # Keep contract-visible chain id aligned with RPC chain id.
         self.vm._chain_id = state.chain_id
         self._activated = False
-        self._activation_ctx = None
+        self._activation_ctx: AbstractContextManager[Any] | None = None
         self._web_handler = web_handler
         self._llm_handler = llm_handler
         # Map contract address -> instance
@@ -90,8 +98,9 @@ class SimEngine:
         """Activate the VM context (call once at startup)."""
         if self._activated:
             return
-        self._activation_ctx = self.vm.activate()
-        self._activation_ctx.__enter__()
+        activation_ctx = self.vm.activate()
+        activation_ctx.__enter__()
+        self._activation_ctx = activation_ctx
         self._activated = True
         install_genvm_stubs()
         self._install_cloudpickle_bypass()
@@ -100,7 +109,7 @@ class SimEngine:
 
     def deactivate(self) -> None:
         """Deactivate the VM context (call at shutdown)."""
-        if not self._activated:
+        if self._activation_ctx is None:
             return
         self._activation_ctx.__exit__(None, None, None)
         self._activated = False
@@ -635,7 +644,7 @@ class SimEngine:
         if mod is None:
             return
         if hasattr(mod, "__known_contract__"):
-            mod.__known_contract__ = None
+            mod.__dict__["__known_contract__"] = None
 
     def _install_live_handlers(self) -> None:
         """Install live web/LLM handlers on the VM context."""
@@ -677,7 +686,10 @@ class SimEngine:
         settlement-chain factory in ``gl.message.create2``; older SDKs
         (``salt_nonce=``) used ``create2_address(deployer, salt, chain_id)``.
         """
-        from genlayer._internal import create2_address
+        # The GenLayer SDK is downloaded and put on sys.path at runtime
+        from genlayer._internal import (  # pyright: ignore[reportMissingImports]
+            create2_address,
+        )
 
         Address = import_address()
         parent_addr = Address(parent)
@@ -695,9 +707,14 @@ class SimEngine:
         is supported, which ``gl.contract.Salted.resolve()`` uses to predict
         salted deploy addresses. Returns the raw ABI-encoded result.
         """
-        from genlayer.types.keccak import Keccak256
+        # The GenLayer SDK is downloaded and put on sys.path at runtime
+        from genlayer.types.keccak import (  # pyright: ignore[reportMissingImports]
+            Keccak256,
+        )
 
         address = data.get("address")
+        if address is None:
+            return None
         address_bytes = getattr(address, "as_bytes", address)
         payload = bytes(data.get("calldata", b""))
         selector = Keccak256(b"predictGhostAddress(uint256,address)").digest()[:4]
@@ -826,7 +843,7 @@ class SimEngine:
         Address = import_address()
         self._ensure_direct_mode_runtime_patches()
 
-        address = data.get("address")
+        address: Any = data.get("address")
         calldata_obj = data.get("calldata", {})
         method_name = calldata_obj.get("method")
         args = calldata_obj.get("args", [])
@@ -887,7 +904,7 @@ class SimEngine:
         """Handle gl.contract.get_at().emit().method() — enqueue for after current call."""
         Address = import_address()
 
-        address = data.get("address")
+        address: Any = data.get("address")
         calldata_obj = data.get("calldata", {})
         method_name = calldata_obj.get("", calldata_obj.get("method"))
         args = calldata_obj.get("args", [])
@@ -1001,7 +1018,8 @@ class SimEngine:
         marker that wasi_mock._handle_run_nondet() can look up.
         """
         try:
-            import cloudpickle
+            # Optional: present only when the runtime provides it
+            import cloudpickle  # pyright: ignore[reportMissingImports]
         except ImportError:
             return
         if hasattr(cloudpickle, "_glsim_direct_registry"):

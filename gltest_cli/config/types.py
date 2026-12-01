@@ -115,12 +115,14 @@ class GeneralConfig:
     def get_contracts_dir(self) -> Path:
         if self.plugin_config.contracts_dir is not None:
             return self.plugin_config.contracts_dir
+        if self.user_config.paths.contracts is None:
+            raise ValueError("Contracts directory is not configured")
         return self.user_config.paths.contracts
 
     def set_contracts_dir(self, contracts_dir: Path):
         self.plugin_config.contracts_dir = contracts_dir
 
-    def get_artifacts_dir(self) -> Path:
+    def get_artifacts_dir(self) -> Path | None:
         if self.plugin_config.artifacts_dir is not None:
             return self.plugin_config.artifacts_dir
         return self.user_config.paths.artifacts
@@ -130,6 +132,8 @@ class GeneralConfig:
 
     def get_analysis_dir(self) -> Path:
         artifacts_dir = self.get_artifacts_dir()
+        if artifacts_dir is None:
+            raise ValueError("Artifacts directory is not configured")
         return artifacts_dir / "analysis"
 
     def get_networks_keys(self) -> list[str]:
@@ -143,17 +147,23 @@ class GeneralConfig:
             raise ValueError(
                 f"Unknown network: {network_name}, possible values: {self.get_networks_keys()}"
             )
-        return self.user_config.networks[network_name].url
+        url = self.user_config.networks[network_name].url
+        if url is None:
+            raise ValueError(f"Network {network_name} has no url")
+        return url
 
-    def get_default_account_key(self, network_name: str | None = None) -> str:
-        if network_name is not None:
-            return self.user_config.networks[network_name].from_account
-        return self.user_config.networks[self.user_config.default_network].from_account
+    def _network_config(self, network_name: str | None) -> NetworkConfigData:
+        if network_name is None:
+            network_name = self.user_config.default_network
+        if network_name is None:
+            raise ValueError("No network selected and no default network configured")
+        return self.user_config.networks[network_name]
+
+    def get_default_account_key(self, network_name: str | None = None) -> str | None:
+        return self._network_config(network_name).from_account
 
     def get_accounts_keys(self, network_name: str | None = None) -> list[str]:
-        if network_name is not None:
-            return self.user_config.networks[network_name].accounts
-        return self.user_config.networks[self.user_config.default_network].accounts
+        return self._network_config(network_name).accounts or []
 
     def get_chain_type(self) -> str:
         # If chain_type is explicitly set via CLI, use it
@@ -183,7 +193,7 @@ class GeneralConfig:
                     f"Valid values: {', '.join(CHAINS)}"
                 )
 
-        if chain_type not in CHAINS:
+        if chain_type is None or chain_type not in CHAINS:
             raise ValueError(
                 f"Unknown chain type: {chain_type}. "
                 f"Valid values: {', '.join(CHAINS)}"
@@ -220,7 +230,7 @@ class GeneralConfig:
     def get_default_wait_interval(self) -> int:
         if self.plugin_config.default_wait_interval is not None:
             return self.plugin_config.default_wait_interval
-        network_name = self.get_network_name()
+        network_name = self._selected_network_name()
         if network_name in self.user_config.networks:
             network_config = self.user_config.networks[network_name]
             if network_config.default_wait_interval is not None:
@@ -230,22 +240,28 @@ class GeneralConfig:
     def get_default_wait_retries(self) -> int:
         if self.plugin_config.default_wait_retries is not None:
             return self.plugin_config.default_wait_retries
-        network_name = self.get_network_name()
+        network_name = self._selected_network_name()
         if network_name in self.user_config.networks:
             network_config = self.user_config.networks[network_name]
             if network_config.default_wait_retries is not None:
                 return network_config.default_wait_retries
         return DEFAULT_WAIT_RETRIES
 
-    def get_network_name(self) -> str:
+    def _selected_network_name(self) -> str | None:
         if self.plugin_config.network_name is not None:
             return self.plugin_config.network_name
         return self.user_config.default_network
 
+    def get_network_name(self) -> str:
+        network_name = self._selected_network_name()
+        if network_name is None:
+            raise ValueError("No network selected and no default network configured")
+        return network_name
+
     def get_leader_only(self) -> bool:
         if self.plugin_config.leader_only:
             return True
-        network_name = self.get_network_name()
+        network_name = self._selected_network_name()
         if network_name in self.user_config.networks:
             network_config = self.user_config.networks[network_name]
             return network_config.leader_only

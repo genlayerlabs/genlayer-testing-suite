@@ -140,7 +140,9 @@ class MethodStatsDetailed:
 
         return filtered_results
 
-    def save_to_directory(self, directory: str, filename: str | None = None) -> str:
+    def save_to_directory(
+        self, directory: str | Path, filename: str | None = None
+    ) -> str:
         """
         Save the detailed stats to a JSON file in the specified directory.
 

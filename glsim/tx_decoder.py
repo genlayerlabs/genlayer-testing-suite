@@ -7,11 +7,11 @@ using the genlayer_py SDK decoders.
 from __future__ import annotations
 
 import rlp
-from eth_abi import decode as abi_decode
+from eth_abi.abi import decode as abi_decode
 from eth_account import Account as EthAccount
 from eth_utils.crypto import keccak
-from genlayer_py.abi import calldata  # type: ignore[import-untyped]
-from genlayer_py.consensus.consensus_main.decoder import (  # type: ignore[import-untyped]
+from genlayer_py.abi import calldata
+from genlayer_py.consensus.consensus_main.decoder import (
     decode_add_transaction_data,
     decode_tx_data,
 )
