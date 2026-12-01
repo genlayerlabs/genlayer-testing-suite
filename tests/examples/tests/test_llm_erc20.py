@@ -7,7 +7,7 @@ from gltest import (
     get_validator_factory,
 )
 from gltest.assertions import tx_execution_succeeded
-from gltest.types import MockedLLMResponse
+from gltest.types import MockedLLMResponse, TransactionContext
 
 TOKEN_TOTAL_SUPPLY = 1000
 TRANSFER_AMOUNT = 100
@@ -82,7 +82,9 @@ def test_llm_erc20_mocked():
     )
 
     # Create transaction context once to avoid duplication
-    transaction_context = {"validators": [v.to_dict() for v in validators]}
+    transaction_context: TransactionContext = {
+        "validators": [v.to_dict() for v in validators]
+    }
 
     # Deploy Contract
     factory = get_contract_factory("LlmErc20")

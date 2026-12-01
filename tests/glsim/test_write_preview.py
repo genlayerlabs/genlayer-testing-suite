@@ -2,9 +2,9 @@ from pathlib import Path
 from unittest.mock import Mock
 
 import pytest
-import rlp
 from eth_account import Account
 from genlayer_py.abi import calldata
+from genlayer_py.abi.transactions import serialize
 from genlayer_py.chains import localnet
 from genlayer_py.client import GenLayerClient
 from genlayer_py.exceptions import GenLayerError
@@ -119,7 +119,7 @@ def test_gen_call_failed_emit_does_not_leak_messages(preview, monkeypatch):
                 {
                     "type": "read",
                     "to": sender.address,
-                    "data": "0x" + rlp.encode([encoded, b"\x00"]).hex(),
+                    "data": serialize([encoded, b"\x00"]),
                 }
             ],
         )

@@ -389,10 +389,10 @@ def test_transform_raw_to_user_config_with_defaults():
     assert config.networks["mainnet"].from_account == "0x789"
 
     # Verify localnet (default network) behavior remains unchanged
-    assert config.networks["localnet"].from_account is not None
-    assert (
-        config.networks["localnet"].from_account in config.networks["localnet"].accounts
-    )
+    localnet = config.networks["localnet"]
+    assert localnet.from_account is not None
+    assert localnet.accounts is not None
+    assert localnet.from_account in localnet.accounts
 
     # Test with custom paths
     custom_paths_config = {

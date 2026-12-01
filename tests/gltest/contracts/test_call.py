@@ -8,7 +8,6 @@ from genlayer_py.abi import calldata
 from genlayer_py.chains import testnet_bradbury as bradbury
 from genlayer_py.client import GenLayerClient
 from genlayer_py.exceptions import GenLayerError
-from genlayer_py.types import SimConfig
 
 from gltest.contracts.contract import Contract
 from gltest.types import TransactionHashVariant
@@ -55,7 +54,7 @@ def test_call_forwards_to_sdk(monkeypatch, read_only, custom_options):
         "account": account,
         "args": [42],
         "transaction_hash_variant": variant,
-        "sim_config": SimConfig(**context) if context else None,
+        "sim_config": context,
     }
     if read_only:
         client.read_contract.assert_called_once_with(**expected)

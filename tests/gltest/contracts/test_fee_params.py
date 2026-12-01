@@ -143,7 +143,7 @@ def test_deploy_threads_fee_params_to_sdk(monkeypatch):
         fee_value=250,
     )
 
-    assert receipt["status"] == "ACCEPTED"
+    assert "status" in receipt and receipt["status"] == "ACCEPTED"
     assert client.deploy_contract_calls[0]["fees"] == {
         **fees,
         "feeValue": 250,

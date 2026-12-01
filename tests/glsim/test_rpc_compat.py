@@ -9,9 +9,10 @@ from pathlib import Path
 
 import pytest
 import rlp as rlp_mod
-from eth_abi import encode as abi_encode
+from eth_abi.abi import encode as abi_encode
 from eth_account import Account
 from genlayer_py.abi import calldata
+from genlayer_py.abi.transactions import serialize
 from genlayer_py.consensus.abi import CONSENSUS_MAIN_ABI
 from web3 import Web3
 
@@ -338,7 +339,7 @@ def test_sdk_sim_call_includes_fee_accounting_from_fee_options(client):
     call_bytes = calldata.encode(
         {"method": "update_storage", "args": ["after"], "kwargs": {}}
     )
-    data_hex = "0x" + rlp_mod.encode([call_bytes, b"\x00"]).hex()
+    data_hex = serialize([call_bytes, b"\x00"])
 
     response = _rpc(
         client,
@@ -388,7 +389,7 @@ def test_sim_estimate_transaction_fees_returns_recommended_preset(client):
     call_bytes = calldata.encode(
         {"method": "update_storage", "args": ["after"], "kwargs": {}}
     )
-    data_hex = "0x" + rlp_mod.encode([call_bytes, b"\x00"]).hex()
+    data_hex = serialize([call_bytes, b"\x00"])
     external_call_key = "0xaabbccdd" + ("0" * 56)
 
     response = _rpc(
@@ -727,7 +728,7 @@ def test_full_deploy_and_call_flow(client):
 
     # 2. Read via gen_call
     read_calldata = calldata.encode({"method": "get_storage", "args": [], "kwargs": {}})
-    rlp_data = "0x" + rlp_mod.encode([read_calldata, b"\x00"]).hex()
+    rlp_data = serialize([read_calldata, b"\x00"])
 
     gen_call_resp = _rpc(
         client,
@@ -758,7 +759,7 @@ def test_gen_call_read(client):
     addr = _deploy_simple(client, "gen_call_test")
 
     read_calldata = calldata.encode({"method": "get_storage", "args": [], "kwargs": {}})
-    rlp_data = "0x" + rlp_mod.encode([read_calldata, b"\x00"]).hex()
+    rlp_data = serialize([read_calldata, b"\x00"])
 
     resp = _rpc(
         client,
@@ -808,7 +809,7 @@ def test_gen_call_write_restores_storage(client, tmp_path, fail_after_write):
                     "type": "read",
                     "to": address,
                     "from": "0x" + "11" * 20,
-                    "data": "0x" + rlp_mod.encode([encoded, b"\x00"]).hex(),
+                    "data": serialize([encoded, b"\x00"]),
                 }
             ],
         )
@@ -1188,7 +1189,7 @@ def test_sim_config_mock_web_response(client):
 
     # Read the result back
     read_calldata = calldata.encode({"method": "get_result", "args": [], "kwargs": {}})
-    rlp_data = "0x" + rlp_mod.encode([read_calldata, b"\x00"]).hex()
+    rlp_data = serialize([read_calldata, b"\x00"])
     gen_resp = _rpc(
         client,
         "gen_call",
