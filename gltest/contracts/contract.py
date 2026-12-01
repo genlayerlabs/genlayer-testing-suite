@@ -53,7 +53,9 @@ def _fee_kwargs(
 def _sim_config(transaction_context: TransactionContext | None) -> SimConfig | None:
     if not transaction_context:
         return None
-    unknown = transaction_context.keys() - SimConfig.__annotations__.keys()
+    unknown = transaction_context.keys() - (
+        SimConfig.__required_keys__ | SimConfig.__optional_keys__
+    )
     if unknown:
         raise ValueError(f"Invalid transaction_context keys: {sorted(unknown)}")
     # SimConfig marks every key required, but only the keys the caller set are sent
