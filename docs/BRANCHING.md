@@ -5,18 +5,18 @@ This repo follows the GenLayer release-train model.
 ## Current Train
 
 - Current stable branch: `v0.30`
-- Active integration branch: `v0.30-dev` (patch releases of `v0.30`)
-- Next integration branch: `v0.31-dev` (next stable target `v0.31`; feature PRs
-  for new work target this branch)
+- Active integration branch: `v0.31-dev` (next stable target `v0.31`; new work
+  targets this branch)
+- Patch integration branch: `v0.30-dev` (patch releases of `v0.30`)
 - `main`: default/static branch alias for the branch named in
-  `support/ci/ACTIVE_DEV_BRANCH` (currently `v0.30-dev`)
+  `support/ci/ACTIVE_DEV_BRANCH` (currently `v0.31-dev`)
 
 Two integration branches are open at the same time. `support/ci/ACTIVE_DEV_BRANCH`
 names only the branch that `main` is forwarded from and that PRs opened against
 `main` are retargeted to. It does not decide where a PR belongs: the PR's target
-is the train its change ships in. The file is the same on both branches and is
-switched to `v0.31-dev` (together with the `genlayer-e2e` matrix, see `main`
-below) only when `v0.30-dev` is retired.
+is the train its change ships in. The file is the same on both branches and
+moves to the next line together with the `genlayer-e2e` matrix (see `main`
+below).
 
 ## Stable Branches
 
@@ -130,6 +130,14 @@ not a release branch and it is not the integration target.
 This repo keeps `main` forwarded to the active integration branch using
 automation. PRs opened against `main` are automatically retargeted to the branch
 listed in `support/ci/ACTIVE_DEV_BRANCH`.
+
+`Fast-forward main` reads that file from `main` itself, so a line cannot claim
+`main` by naming itself. It pushes with the `MAIN_FORWARD_DEPLOY_KEY` deploy key
+from the `forward-main` environment, which bypasses the PR rule on `main` but not
+the rules against force pushes and deletion. `main` therefore only moves forward:
+switch the file on the previous dev branch and let `main` reach that commit
+before cutting the next line from it, or `main` is not an ancestor of the new
+line.
 
 When changing the active integration branch, update
 `support/ci/ACTIVE_DEV_BRANCH`, the repo docs, and the corresponding
