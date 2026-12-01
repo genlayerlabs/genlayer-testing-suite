@@ -131,6 +131,14 @@ This repo keeps `main` forwarded to the active integration branch using
 automation. PRs opened against `main` are automatically retargeted to the branch
 listed in `support/ci/ACTIVE_DEV_BRANCH`.
 
+`Fast-forward main` reads that file from `main` itself, so a line cannot claim
+`main` by naming itself. It pushes with the `MAIN_FORWARD_DEPLOY_KEY` deploy key
+from the `forward-main` environment, which bypasses the PR rule on `main` but not
+the rules against force pushes and deletion. `main` therefore only moves forward:
+switch the file on the previous dev branch and let `main` reach that commit
+before cutting the next line from it, or `main` is not an ancestor of the new
+line.
+
 When changing the active integration branch, update
 `support/ci/ACTIVE_DEV_BRANCH`, the repo docs, and the corresponding
 `genlayer-e2e` release-train matrix in the same change set.

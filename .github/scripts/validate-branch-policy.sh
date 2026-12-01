@@ -33,7 +33,6 @@ event_name="${GITHUB_EVENT_NAME:-local}"
 base_ref="${GITHUB_BASE_REF:-}"
 head_ref="${GITHUB_HEAD_REF:-}"
 ref_name="${GITHUB_REF_NAME:-}"
-actor="${GITHUB_ACTOR:-}"
 
 if [[ -n "${default_branch}" && "${default_branch}" != "main" ]]; then
   warning "Repository default branch should be main after branch-policy rollout; currently ${default_branch}."
@@ -51,14 +50,12 @@ if [[ "${base_ref}" =~ ^v[0-9]+\.[0-9]+$ ]]; then
   fi
 fi
 
-if [[ "${event_name}" == "push" && "${ref_name}" == "main" ]]; then
-  case "${actor}" in
-    github-actions[bot]|ci-core-e2e-runner[bot])
-      ;;
-    *)
-      error "main should only move by automation from ${active_branch}; direct push actor was ${actor:-unknown}."
-      ;;
-  esac
+# The forward pushes with a deploy key, which GitHub attributes to whoever added
+# it, so the pushed commit is checked instead of the actor
+if [[ "${event_name}" == "push" && "${ref_name}" == "main" && -n "${active_branch}" ]]; then
+  if ! git fetch --quiet origin "${active_branch}" || ! git merge-base --is-ancestor HEAD FETCH_HEAD; then
+    error "main moved to a commit that is not on ${active_branch}."
+  fi
 fi
 
 if [[ ! -f ".github/workflows/fast-forward-main.yaml" ]]; then
