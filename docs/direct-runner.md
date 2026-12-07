@@ -263,6 +263,9 @@ def test_llm_mock(direct_vm, direct_deploy):
     assert result == "positive"
 ```
 
+The response is the model's text, as GenVM returns it. For `exec_prompt(..., response_format="json")` mock the JSON
+text, such as `json.dumps({"score": 1})`, and the SDK parses it
+
 ### Clearing Mocks
 
 ```python
