@@ -46,7 +46,7 @@ jobs:
 
       # Unit tests only — integration tests here download the GenVM SDK.
       - name: Action | Run direct runner unit tests
-        run: uv run gltest tests/gltest_direct/test_sdk_loader.py
+        run: uv run gltest tests/gltest_direct/test_sdk_loader.py tests/gltest_direct/test_runners.py tests/gltest_direct/test_runner_root.py
 
       - name: Action | Validate release version policy
         run: uv run pytest tests/test_release_version.py

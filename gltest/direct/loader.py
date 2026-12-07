@@ -2,7 +2,7 @@
 Contract loader for direct test runner.
 
 Handles:
-- SDK version setup based on contract headers
+- The contract's runner actions: its files, environment and SDK on sys.path
 - Message context injection via stdin
 - WASI mock installation
 - Contract class discovery and instantiation
@@ -13,8 +13,10 @@ from __future__ import annotations
 import functools
 import hashlib
 import importlib.util
+import os
 import sys
 import typing
+import weakref
 from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -22,6 +24,7 @@ from typing import TYPE_CHECKING, Any
 if TYPE_CHECKING:
     from .vm import VMContext
 
+from .runner_root import RunnerRoot, current_root, use_root
 from .sdk_compat import (
     import_address,
     import_calldata,
@@ -63,10 +66,12 @@ def load_contract_class(
     wasi_mock.set_vm(vm)
     sys.modules["_genlayer_wasi"] = wasi_mock
 
-    # 2. Setup SDK paths (this adds genlayer to sys.path)
-    from .sdk_loader import setup_sdk_paths
+    # 2. Apply the contract's runner actions: its files, environment and sys.path
+    from . import runner_root
+    from .sdk_loader import prepare_runner_root
 
-    setup_sdk_paths(contract_path, sdk_version)
+    root = prepare_runner_root(contract_path, sdk_version)
+    runner_root.add_root(root)
 
     # 3. Inject message context into fd 0 BEFORE importing contract
     #    (genlayer reads message from fd 0 at import time)
@@ -75,15 +80,49 @@ def load_contract_class(
     # 4. Patch get_type_hints for PEP 695 compat (Python 3.12.0-3.12.7)
     _patch_get_type_hints_for_pep695()
 
-    # 5. Load the contract module
-    module = _load_module(contract_path)
+    # 5. Load the contract module, in its runners' files and environment even
+    #    when a running contract deploys it
+    with use_root(root):
+        apply_embeddings_mode(vm, import_library=True)
+        module = _load_module(contract_path)
 
     contract_cls = _find_contract_class(module)
 
     if contract_cls is None:
         raise ValueError(f"No contract class found in {contract_path}")
 
+    _class_roots[contract_cls] = root
     return contract_cls
+
+
+# The runner root each loaded contract class runs in
+_class_roots: weakref.WeakKeyDictionary[type, RunnerRoot] = weakref.WeakKeyDictionary()
+
+
+def class_root(contract_cls: type) -> RunnerRoot | None:
+    """The runner root a contract class was loaded in, None if not loaded here."""
+    for cls in contract_cls.__mro__:
+        root = _class_roots.get(cls)
+        if root is not None:
+            return root
+    return None
+
+
+def contract_root(instance: Any) -> RunnerRoot | None:
+    return class_root(type(instance))
+
+
+# The runner root a captured validator's contract call ran in
+_validator_roots: weakref.WeakKeyDictionary[Callable[..., Any], RunnerRoot] = (
+    weakref.WeakKeyDictionary()
+)
+
+
+def validator_root(validator_fn: Callable[..., Any]) -> RunnerRoot | None:
+    try:
+        return _validator_roots.get(validator_fn)
+    except TypeError:
+        return None
 
 
 def deploy_contract(
@@ -176,9 +215,8 @@ def _patch_run_nondet_for_direct_mode() -> None:
     except ImportError:
         return
 
-    # Embedding models are not available in direct mode. A later contract may be
-    # the first to put genlayer_embeddings on the path, so this runs every time
-    _mock_embeddings_for_direct_mode()
+    # A later contract may be the first to put genlayer_embeddings on the path
+    apply_embeddings_mode()
 
     if getattr(gl_vm, "_direct_mode_patched", False):
         return
@@ -214,6 +252,9 @@ class _DirectRunNondet:
         finally:
             vm._in_nondet = False
         vm._captured_validators.append((result, leader_fn, validator_fn))
+        root = current_root()
+        if root is not None:
+            _validator_roots[validator_fn] = root
         return result
 
     # The SDK's @_lazy_api exposes `.lazy`, which returns a Lazy[T] wrapper
@@ -227,41 +268,118 @@ class _DirectRunNondet:
         return self._lazy_cls(lambda: self(leader_fn, validator_fn, **kwargs))
 
 
-def _mock_embeddings_for_direct_mode() -> None:
-    """Replace genlayer_embeddings' model loaders with a deterministic mock.
+EMBEDDINGS_ENV = "GLTEST_EMBEDDINGS"
+EMBEDDINGS_MODES = ("real", "mock")
+DEFAULT_EMBEDDINGS = "real"
 
-    The real SentenceTransformer and SentenceTransformerFromPath require ONNX
-    model files, found through the GENLAYER_EMBEDDINGS_MODELS env var. In
-    direct mode we generate deterministic 384-dim vectors from text hashes
-    instead.
+
+def check_embeddings_mode(mode: str, source: str) -> str:
+    if mode not in EMBEDDINGS_MODES:
+        raise ValueError(
+            f"{source}: embeddings mode must be one of {', '.join(EMBEDDINGS_MODES)}, "
+            f"got {mode!r}"
+        )
+    return mode
+
+
+def embeddings_mode(vm: VMContext | None = None) -> str:
+    """The embeddings mode of ``vm``, else of the active VM, else of
+    GLTEST_EMBEDDINGS, else the default."""
+    if vm is None:
+        from . import wasi_mock
+
+        vm = wasi_mock.get_vm_or_none()
+    if vm is not None and vm.embeddings is not None:
+        return check_embeddings_mode(vm.embeddings, "VMContext.embeddings")
+    env = os.environ.get(EMBEDDINGS_ENV)
+    if env:
+        return check_embeddings_mode(env, EMBEDDINGS_ENV)
+    return DEFAULT_EMBEDDINGS
+
+
+def apply_embeddings_mode(
+    vm: VMContext | None = None, *, import_library: bool = False
+) -> None:
+    """Point genlayer_embeddings' model loaders at the real models or the mock.
+
+    The real loaders reuse models built in earlier VM contexts. With
+    ``import_library`` the library is imported when it is on the path, so a
+    contract that imports the loaders by name gets the selected ones; the SDK
+    reads the message from fd 0 then, so it must be in place.
     """
-    try:
-        # SDK is downloaded at runtime
-        import genlayer_embeddings as gle  # pyright: ignore[reportMissingImports]
-    except ImportError:
-        return
+    mode = embeddings_mode(vm)
+    # A runner library, put on sys.path at runtime
+    gle: Any = sys.modules.get("genlayer_embeddings")
+    if gle is None:
+        if (
+            not import_library
+            or importlib.util.find_spec("genlayer_embeddings") is None
+        ):
+            return
+        gle = importlib.import_module("genlayer_embeddings")
 
-    if getattr(gle, "_direct_mode_patched", False):
-        return
+    real = getattr(gle, "_gltest_real_loaders", None)
+    if real is None:
+        real = _memoized_loaders(gle)
+        gle._gltest_real_loaders = real
+    if mode == "mock":
+        gle.SentenceTransformer = _mock_sentence_transformer
+        gle.SentenceTransformerFromPath = _mock_sentence_transformer
+    else:
+        gle.SentenceTransformer, gle.SentenceTransformerFromPath = real
 
+
+# Models built by any import of genlayer_embeddings, by library and model file. VM
+# deactivation evicts the SDK modules, and each new import would rebuild the
+# model, for seconds, and keep the old one alive
+_built_models: dict[tuple[str, str, str, int], Callable[[str], Any]] = {}
+
+
+def _memoized_loaders(gle: Any) -> tuple[Callable[[str], Any], Callable[[str], Any]]:
+    from .runner_root import translate
+
+    build, build_from_path = gle.SentenceTransformer, gle.SentenceTransformerFromPath
+    library = os.path.realpath(gle.model_wrappers.__file__)
+
+    def memoized(kind: str, path: Any, make: Callable[[], Callable[[str], Any]]):
+        try:
+            host = os.path.realpath(translate(os.fspath(path)))
+            key = (library, kind, host, os.stat(host).st_mtime_ns)
+        except OSError:
+            return make()
+        embed = _built_models.get(key)
+        if embed is None:
+            embed = _built_models[key] = make()
+        return embed
+
+    @functools.wraps(build)
+    def sentence_transformer(model: str) -> Callable[[str], Any]:
+        # The model file GENLAYER_EMBEDDINGS_MODELS names
+        desc = getattr(gle.model_wrappers, "_ALL_MODELS", {}).get(model)
+        if desc is None:
+            return build(model)
+        return memoized(f"model {model}", desc["path"], lambda: build(model))
+
+    @functools.wraps(build_from_path)
+    def sentence_transformer_from_path(path: str) -> Callable[[str], Any]:
+        return memoized("path", path, lambda: build_from_path(path))
+
+    return sentence_transformer, sentence_transformer_from_path
+
+
+def _mock_sentence_transformer(model: str) -> Callable[[str], Any]:
+    """Deterministic 384-dim unit vectors from a hash of the text."""
     import numpy as np
 
-    def _mock_sentence_transformer(model: str):
-        def _embed(text: str) -> np.ndarray:
-            h = hashlib.sha512(text.encode()).digest()
-            # Expand hash to 384 floats deterministically
-            arr = np.frombuffer(h * 6, dtype=np.uint8)[:384].astype(np.float32)
-            # Normalize to unit vector
-            norm = np.linalg.norm(arr)
-            if norm > 0:
-                arr = arr / norm
-            return arr
+    def _embed(text: str) -> Any:
+        h = hashlib.sha512(text.encode()).digest()
+        arr = np.frombuffer(h * 6, dtype=np.uint8)[:384].astype(np.float32)
+        norm = np.linalg.norm(arr)
+        if norm > 0:
+            arr = arr / norm
+        return arr
 
-        return _embed
-
-    gle.SentenceTransformer = _mock_sentence_transformer
-    gle.SentenceTransformerFromPath = _mock_sentence_transformer
-    gle._direct_mode_patched = True
+    return _embed
 
 
 def _validate_pickling(fn: Any, label: str) -> None:
@@ -291,7 +409,6 @@ def _validate_pickling(fn: Any, label: str) -> None:
 
 def _inject_message_to_fd0(vm: VMContext) -> None:
     """Inject message context by replacing stdin (fd 0) with encoded message."""
-    import os
     import tempfile
 
     try:
@@ -482,7 +599,8 @@ def _make_contract_proxy(instance: Any) -> Any:
                 def _wrapped(*args: Any, **kwargs: Any) -> Any:
                     kwargs = _drop_direct_transaction_kwargs(kwargs)
                     args, kwargs = _calldata_roundtrip_args(args, kwargs)
-                    return attr(*args, **kwargs)
+                    with use_root(contract_root(inst)):
+                        return attr(*args, **kwargs)
 
                 return _wrapped
             return attr
@@ -523,6 +641,16 @@ def _allocate_contract(
     **kwargs: Any,
 ) -> Any:
     """Allocate and initialize a contract instance."""
+    with use_root(class_root(contract_cls)):
+        return _allocate_contract_in_root(contract_cls, vm, *args, **kwargs)
+
+
+def _allocate_contract_in_root(
+    contract_cls: type[Any],
+    vm: VMContext,
+    *args: Any,
+    **kwargs: Any,
+) -> Any:
     # Only the SDK imports fall back: an ImportError from the contract's
     # __init__ must propagate instead of running __init__ a second time.
     try:

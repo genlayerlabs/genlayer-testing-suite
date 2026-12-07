@@ -1,10 +1,13 @@
 """
 SDK version loader for direct test runner.
 
-Handles downloading and extracting the correct genlayer-py-std version
-based on contract header dependencies, similar to genvm-linter.
+Downloads the GenVM release, picks the executor line the contract's version
+names, applies the contract's runner actions and lays out the files they map.
 """
 
+import functools
+import hashlib
+import io
 import json
 import os
 import re
@@ -16,6 +19,8 @@ import urllib.error
 import urllib.request
 import zipfile
 from pathlib import Path
+
+from . import runner_root, runners
 
 CACHE_DIR = Path.home() / ".cache" / "gltest-direct"
 GITHUB_RELEASES_URL = "https://github.com/genlayerlabs/genvm-manager/releases"
@@ -33,29 +38,8 @@ RUNNER_ARCHIVE_EXTS = (".tar", ".zip")
 BUNDLE_CACHE_DIR = CACHE_DIR / "bundles-v2"
 TREE_CACHE_DIR = CACHE_DIR / "trees-v2"
 
-RUNNER_TYPE = "py-genlayer"
-STD_LIB_TYPE = "py-lib-genlayer-std"
-CLOUDPICKLE_TYPE = "py-lib-cloudpickle"
-EMBEDDINGS_TYPE = "py-lib-genlayer-embeddings"
-PROTOBUF_TYPE = "py-lib-protobuf"
-
-
-def parse_contract_header(contract_path: Path) -> dict[str, str]:
-    """
-    Parse contract file header to extract dependency hashes.
-
-    Returns dict mapping dependency name to hash.
-    """
-    deps = {}
-    with open(contract_path) as f:
-        content = f.read(2000)
-
-    pattern = r'"Depends":\s*"([^:]+):([^"]+)"'
-    for match in re.finditer(pattern, content):
-        name, hash_val = match.groups()
-        deps[name] = hash_val
-
-    return deps
+# The runner whose StartWasm host CPython stands in for
+INTERPRETER_RUNNER = "cpython"
 
 
 def _package_root(contract_path: Path) -> Path | None:
@@ -153,7 +137,16 @@ def _executor_lines(root: Path) -> list[_Line] | None:
 
 def _select_line(root: Path, lines: list[_Line], contract_version: str | None) -> _Line:
     """The line the GenVM manager runs a contract on: the newest of its
-    declared major, or the newest when it declares none."""
+    declared major, or the newest when it declares none.
+
+    The manager runs a major no line ships on the newest line, whose executor
+    rejects the contract with ``invalid_contract major_mismatch``.
+    """
+
+    # A line the tree does not name is its newest
+    def newest(candidates: list[_Line]) -> _Line:
+        return max(candidates, key=lambda line: (line[0] is None, line[0] or ()))
+
     major = _declared_major(contract_version)
     matching = [
         line
@@ -161,13 +154,16 @@ def _select_line(root: Path, lines: list[_Line], contract_version: str | None) -
         if major is None or line[0] is None or line[0][0] == major
     ]
     if not matching:
-        shipped = ", ".join(str(m) for m in sorted({key[0] for key, _ in lines if key}))
-        raise ValueError(
-            f"contract declares GenVM {contract_version}, major {major}, but "
-            f"{root} ships executor lines of major {shipped} only"
+        # Every line is named, else the unnamed one would match
+        key, _ = newest(lines)
+        assert key is not None
+        raise runners.RunnerError(
+            runners.MAJOR_MISMATCH,
+            f"contract declares GenVM {contract_version}, major {major}, but the "
+            f"newest executor line of {root}, v{'.'.join(map(str, key))}, is "
+            f"major {key[0]}",
         )
-    # A line the tree does not name is its newest
-    return max(matching, key=lambda line: (line[0] is None, line[0] or ()))
+    return newest(matching)
 
 
 def _fetch_releases(token: str | None) -> list:
@@ -396,25 +392,25 @@ def _extract_local_runner(
                 f"on{hint}"
             )
     archive = hits[-1]
-    dest = (
-        CACHE_DIR
-        / "extracted"
-        / "local"
-        / runner_type
-        / (archive.parent.name + archive.stem)
-    )
+    # Exactly the archive's files: runner layers map every file here, and
+    # extracted/, which older versions put on sys.path, holds bytecode caches
+    dest = CACHE_DIR / "runners" / runner_type / (archive.parent.name + archive.stem)
     if not dest.exists():
-        dest.mkdir(parents=True, exist_ok=True)
+        # Published by an atomic rename, as concurrent workers extract too
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        tmp = Path(tempfile.mkdtemp(dir=dest.parent, prefix=f".{dest.name}."))
         try:
             if archive.suffix == ".zip":
                 with zipfile.ZipFile(archive) as inner:
-                    _extract_zip(inner, dest)
+                    _extract_zip(inner, tmp)
             else:
                 with tarfile.open(archive, "r:") as inner:
-                    inner.extractall(dest, filter="data")
+                    inner.extractall(tmp, filter="data")
+            os.rename(tmp, dest)
         except Exception:
-            shutil.rmtree(dest, ignore_errors=True)
-            raise
+            shutil.rmtree(tmp, ignore_errors=True)
+            if not dest.is_dir():
+                raise
     return dest
 
 
@@ -458,11 +454,15 @@ def extract_runner(
 ) -> Path:
     """Resolve a runner dir from a local prebuilt tree or a downloaded release,
     in the executor line contract_version selects."""
+    tree = _genvm_tree(tarball_path, version)
+    return _extract_local_runner(tree, runner_type, runner_hash, contract_version)
+
+
+def _genvm_tree(tarball_path: Path | None, version: str | None) -> Path:
+    """The prebuilt tree GENVM_PREBUILT_DIR names, else the unpacked release."""
     prebuilt = os.environ.get("GENVM_PREBUILT_DIR")
     if prebuilt:
-        return _extract_local_runner(
-            Path(prebuilt), runner_type, runner_hash, contract_version
-        )
+        return Path(prebuilt)
     if tarball_path is None:
         raise ValueError("tarball_path is required unless GENVM_PREBUILT_DIR is set")
     if version is None:
@@ -470,106 +470,166 @@ def extract_runner(
         tree_version = match[1] if match else "unknown"
     else:
         tree_version = version
-    tree = _extract_release_tree(tarball_path, tree_version)
-    return _extract_local_runner(tree, runner_type, runner_hash, contract_version)
+    return _extract_release_tree(tarball_path, tree_version)
 
 
-def parse_runner_manifest(runner_dir: Path) -> dict[str, str]:
-    """Parse runner.json to get transitive dependencies."""
-    manifest_path = runner_dir / "runner.json"
-    if not manifest_path.exists():
-        return {}
+def _check_major(tree: Path, contract_version: str | None) -> None:
+    """Fail as the executor does, before any runner, when no line of ``tree``
+    runs the major ``contract_version`` declares."""
+    lines = _executor_lines(tree)
+    if lines is not None:
+        _select_line(tree, lines, contract_version)
 
-    with open(manifest_path) as f:
-        manifest = json.load(f)
 
-    deps = {}
-    seq = manifest.get("Seq", [])
-    for item in seq:
-        if "Depends" in item:
-            dep = item["Depends"]
-            if ":" in dep:
-                name, hash_val = dep.split(":", 1)
-                deps[name] = hash_val
+@functools.cache
+def _archive_from_dir(runner_id: str, directory: Path) -> runners.Archive:
+    """An extracted runner; extractions never change, so it is read once."""
+    files: dict[str, runners.Source] = {}
+    for dirpath, _, filenames in os.walk(directory):
+        for name in filenames:
+            path = Path(dirpath, name)
+            files[path.relative_to(directory).as_posix()] = path
+    return runners.Archive(runner_id, files)
 
-    return deps
+
+def contract_archive(contract_path: Path) -> runners.Archive:
+    """The runner GenVM makes of a contract as gltest deploys it: a text file,
+    or a package as ``compute_contract_code`` zips it.
+
+    Its files are contents, not paths, so equal contracts share a root, as the
+    temporary files of contracts deployed by contracts do.
+    """
+    package_root = _package_root(contract_path)
+    if package_root is None:
+        code = contract_path.read_bytes()
+        return runners.text_contract_archive(code, code)
+    if package_root != contract_path.parent:
+        # Already in the packed layout, as glsim unpacks a deployed package
+        files: dict[str, runners.Source] = {
+            path.relative_to(package_root).as_posix(): path.read_bytes()
+            for path in package_root.rglob("*")
+            if path.is_file()
+        }
+        return runners.Archive(runners.CONTRACT_RUNNER, files)
+
+    from gltest.artifacts.contract import compute_contract_code
+
+    code = compute_contract_code(contract_path, package_root / "runner.json")
+    assert isinstance(code, bytes)
+    with zipfile.ZipFile(io.BytesIO(code)) as packed:
+        files = {
+            info.filename: packed.read(info)
+            for info in packed.infolist()
+            if not info.is_dir()
+        }
+    return runners.Archive(runners.CONTRACT_RUNNER, files)
+
+
+def prepare_runner_root(
+    contract_path: Path | None, version: str | None = None
+) -> runner_root.RunnerRoot:
+    """Apply a contract's runner actions in deterministic mode and materialize
+    the files they map, from the executor line its version picks.
+
+    Without a contract, the runners of an empty one on the latest py-genlayer.
+    """
+    if contract_path is None:
+        contract_version = None
+        contract = runners.text_contract_archive(_DEFAULT_CONTRACT, _DEFAULT_CONTRACT)
+    else:
+        contract_path = Path(contract_path)
+        contract_version = parse_contract_version(contract_path)
+        contract = contract_archive(contract_path)
+    prebuilt = os.environ.get("GENVM_PREBUILT_DIR")
+    release = None if prebuilt else _release_version(version)
+
+    key = (_archive_key(contract), contract_version, release, prebuilt)
+    cached = _prepared_roots.get(key)
+    if cached is not None and all(map(os.path.isdir, cached.layers)):
+        return cached
+
+    tarball = None if release is None else download_artifacts(release)
+    _check_major(_genvm_tree(tarball, release), contract_version)
+
+    def resolve(runner_id: str) -> runners.Archive:
+        name, _, runner_hash = runner_id.partition(":")
+        # GenVM's debug mode resolves both to the newest
+        if runner_hash == "test":
+            runner_hash = "latest"
+        try:
+            directory = extract_runner(
+                tarball, name, runner_hash, release, contract_version
+            )
+        except FileNotFoundError as e:
+            raise runners.RunnerError(
+                runners.MALFORMED, f"runner `{runner_id}` is not installed: {e}"
+            ) from None
+        # `latest` resolves to a hash, which names the extraction
+        return _archive_from_dir(f"{name}:{directory.name}", directory)
+
+    plan = runners.interpret(contract, resolve)
+    interpreter = plan.start[0]
+    if interpreter.partition(":")[0] != INTERPRETER_RUNNER:
+        raise NotImplementedError(
+            f"{contract_path}: its runners start {plan.start[1]} of {interpreter}; "
+            f"direct mode runs only contracts that start {INTERPRETER_RUNNER}"
+        )
+    root = runner_root.materialize(plan, CACHE_DIR / "roots", interpreter=interpreter)
+    _prepared_roots[key] = root
+    return root
+
+
+_prepared_roots: dict[tuple, runner_root.RunnerRoot] = {}
+_DEFAULT_CONTRACT = b'# { "Depends": "py-genlayer:latest" }\n'
+# What resolve_version() gave without a pin, resolved once per process
+_latest_release: str | None = None
+
+
+def _release_version(version: str | None) -> str:
+    """``version``, else the release resolve_version() picks, asking the
+    GitHub API at most once per process unless GENVM_VERSION pins one."""
+    global _latest_release
+    if version is not None:
+        return version
+    if os.environ.get(GENVM_VERSION_ENV):
+        return resolve_version()
+    if _latest_release is None:
+        _latest_release = resolve_version()
+    return _latest_release
+
+
+def _archive_key(archive: runners.Archive) -> str:
+    """Changes whenever a file of ``archive`` does."""
+    digest = hashlib.sha256()
+    for name in sorted(archive.files):
+        source = archive.files[name]
+        digest.update(name.encode() + b"\0")
+        if isinstance(source, bytes):
+            digest.update(hashlib.sha256(source).digest())
+        else:
+            stat = source.stat()
+            digest.update(
+                f"{os.path.abspath(source)}\0{stat.st_mtime_ns}\0{stat.st_size}".encode()
+            )
+    return digest.hexdigest()
 
 
 def setup_sdk_paths(
     contract_path: Path | None = None,
     version: str | None = None,
 ) -> list[Path]:
+    """Load a contract's runners, by default those of the latest py-genlayer,
+    and put their libraries on sys.path.
+
+    Returns the sys.path entries added. Inside an active VM context the
+    runners' files and environment become visible too, see ``runner_root``.
     """
-    Setup sys.path with correct SDK versions for a contract.
+    if contract_path is not None and not Path(contract_path).exists():
+        raise FileNotFoundError(f"Contract not found: {contract_path}")
+    root = prepare_runner_root(contract_path, version)
+    before = set(sys.path)
+    runner_root.add_root(root)
+    from .loader import apply_embeddings_mode
 
-    Returns list of paths added to sys.path.
-    """
-    contract_deps = {}
-    contract_version: str | None = None
-    if contract_path and contract_path.exists():
-        contract_deps = parse_contract_header(contract_path)
-        contract_version = parse_contract_version(contract_path)
-
-    tarball: Path | None = None
-    if not os.environ.get("GENVM_PREBUILT_DIR"):
-        if version is None:
-            version = resolve_version()
-        tarball = download_artifacts(version)
-
-    def extract(runner_type: str, runner_hash: str | None) -> Path:
-        return extract_runner(
-            tarball, runner_type, runner_hash, version, contract_version
-        )
-
-    runner_dir = extract(RUNNER_TYPE, contract_deps.get(RUNNER_TYPE))
-
-    runner_deps = parse_runner_manifest(runner_dir)
-
-    std_hash = runner_deps.get(STD_LIB_TYPE)
-    std_dir: Path | None = None
-    if std_hash:
-        std_dir = extract(STD_LIB_TYPE, std_hash)
-
-    cloudpickle_hash = runner_deps.get(CLOUDPICKLE_TYPE)
-    cloudpickle_dir: Path | None = None
-    if cloudpickle_hash:
-        cloudpickle_dir = extract(CLOUDPICKLE_TYPE, cloudpickle_hash)
-
-    embeddings_hash = contract_deps.get(EMBEDDINGS_TYPE)
-    embeddings_dir: Path | None = None
-    proto_dir: Path | None = None
-    if embeddings_hash:
-        embeddings_dir = extract(EMBEDDINGS_TYPE, embeddings_hash)
-        embeddings_deps = parse_runner_manifest(embeddings_dir)
-        proto_hash = embeddings_deps.get(PROTOBUF_TYPE) or runner_deps.get(
-            PROTOBUF_TYPE
-        )
-        if proto_hash:
-            proto_dir = extract(PROTOBUF_TYPE, proto_hash)
-
-    added_paths = []
-
-    # Helper to add path - tries both 'src' subdirectory and direct directory
-    def add_sdk_path(sdk_dir: Path) -> None:
-        src_path = sdk_dir / "src"
-        path_to_add = src_path if src_path.exists() else sdk_dir
-
-        if str(path_to_add) not in sys.path:
-            sys.path.insert(0, str(path_to_add))
-            added_paths.append(path_to_add)
-
-    add_sdk_path(runner_dir)
-
-    if std_dir:
-        add_sdk_path(std_dir)
-
-    if cloudpickle_dir:
-        add_sdk_path(cloudpickle_dir)
-
-    if embeddings_dir:
-        add_sdk_path(embeddings_dir)
-
-    if proto_dir:
-        add_sdk_path(proto_dir)
-
-    return added_paths
+    apply_embeddings_mode()
+    return [Path(p) for p in root.sys_path if p not in before]

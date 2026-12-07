@@ -354,10 +354,10 @@ direct_vm.check_pickling = True
 # and validator_fn, emitting a RuntimeWarning on failure.
 ```
 
-## SDK Version Handling
+## Runners and SDK Versions
 
-Direct mode and glsim download and cache the GenVM release `GENVM_VERSION` names, or the newest one, and load the SDK
-runners the contract's header depends on:
+Direct mode and glsim download and cache the GenVM release `GENVM_VERSION` names, or the newest one, and set a contract
+up the way GenVM does, from the runners its header names:
 
 ```python
 # v0.4.0
@@ -373,14 +373,65 @@ The first comment line, `# v0.4.0`, is the GenVM version the contract is written
 a `version` file beside its `runner.json`. As the GenVM manager does, the major of that version picks the executor line,
 the newest line of that major, and runners are looked up only among that line's. Without a version line the contract
 runs on the newest line. A prebuilt tree (`GENVM_PREBUILT_DIR`) names its lines, so a major it ships no line for fails
-the deploy; a release does not name the line its `runners/` serve, so any major runs there. As in the manager, a
-prerelease suffix does not order lines, and a tree with 2 lines of 1 version, such as `v0.3.0` and `v0.3.0-rc1`, is
-rejected.
+the deploy with `invalid_contract major_mismatch`, as the newest line rejects it in GenVM; a release does not name the
+line its `runners/` serve, so any major runs there. As in the manager, a prerelease suffix does not order lines, and a
+tree with 2 lines of 1 version, such as `v0.3.0` and `v0.3.0-rc1`, is rejected.
 
 Every GenVM line so far is major 0, so contracts run on the newest line whatever they declare, and runners only the v0.2
 line ships, kept in `executor/v0.2.17/legacy-runners`, no longer load; the error names the line that has them.
 
-SDKs are cached in `~/.cache/gltest-direct/`.
+### Runner Actions
+
+The header, or a multi-file contract's `runner.json`, is applied action by action as GenVM's executor applies it, with
+the same errors for a malformed `runner.json`:
+
+| Action | In direct mode |
+|---|---|
+| `Depends` | Loads the runner from the release and applies its `runner.json`, once per runner, recursively |
+| `With` | Runs its action against another runner's files, `contract` being the contract itself |
+| `MapFile` | Maps a file, or a directory when `file` ends with `/`, into the contract's filesystem |
+| `AddEnv` | Sets a variable, expanding `${NAME}` from earlier ones |
+| `Seq`, `When` | Sequence; `When` tests deterministic mode, which the contract runs in |
+| `SetArgs`, `LinkWasm` | Checked, then ignored: the test's Python takes no wasm arguments or modules |
+| `StartWasm` | Ends the actions; starting `cpython` runs the contract in the test's own Python |
+
+The mapped files are laid out in a directory per contract under `~/.cache/gltest-direct/roots/`. While the VM is active,
+absolute paths under the top directories the runners map, such as `/contract/` and `/models/`, resolve there for `open`,
+`os.stat`, `os.listdir`, `pathlib` and what builds on them, so a multi-file contract reads `/contract/data.json` and
+`genlayer_embeddings` finds its model under `/models/`. They are read-only: a path under them that the runners do not
+map is missing, and opening one for writing fails with `EROFS`, without reaching the host; `os.mkdir`, `os.remove` and
+other calls that change the filesystem are not redirected and act on the host. The variables the runners set are in
+`os.environ`, and `PYTHONPATH` becomes the front of `sys.path`. A contract call, including its constructor, sees only its
+own contract's files and variables; test code sees those of every contract it deployed, the latest first. All of it is
+undone when the VM deactivates. The `cpython` runner's own files are not used: the test's Python stands in for it, so
+`numpy` comes from the test environment
+
+`chain:` runner ids are not supported, and `custom:` ones never resolve, as no contract registers runners in direct mode
+
+Releases are cached in `~/.cache/gltest-direct/`.
+
+## Embeddings
+
+`genlayer_embeddings.SentenceTransformer` runs the real model the runners ship, `all-MiniLM-L6-v2`: building it takes
+about 1.5 s once per process, and embedding a tweet about 10 ms, more on a busy machine, where numpy's threads compete for
+cores; on a few cores `OPENBLAS_NUM_THREADS=1` is faster. For speed it can be mocked instead: `"mock"` returns
+a 384-dimension unit vector derived from a hash of the text, so equal texts embed equally and different texts carry no
+meaning. `SentenceTransformerFromPath` is mocked the same way
+
+| Where | Setting | Scope |
+|---|---|---|
+| `direct_vm.embeddings = "mock"` | `real`, `mock` or `None` | The VM, beats everything below |
+| `@pytest.mark.embeddings("mock")` | `real` or `mock` | One test, as the starting `direct_vm.embeddings` |
+| `--embeddings mock` | `real` or `mock` | The pytest run |
+| `GLTEST_EMBEDDINGS=mock` | `real` or `mock` | The process, also glsim |
+| Default | `real` | |
+
+Contracts share 1 `genlayer_embeddings` module, which each deploy points at the mode in effect. Changing
+`direct_vm.embeddings` mid-test therefore takes effect at the next deploy, and then for every contract that looks the
+model up through the module, deployed earlier or not; a contract that imported `SentenceTransformer` by name keeps the
+mode of its own deploy.
+
+glsim takes `glsim --embeddings mock`, or `create_app(embeddings="mock")`.
 
 ## Limitations
 
@@ -393,6 +444,17 @@ Direct mode does **not** support:
 - Persistence between test runs
 
 For these features, use Simulator mode.
+
+Where direct mode differs from GenVM:
+
+- Runner actions are applied in deterministic mode only: nondeterministic blocks run with the same files and environment,
+  where GenVM takes the `When` `!det` branches for them
+- Contracts share the test's interpreter: a module imported for one contract, such as `genlayer`, serves all, and the
+  `PYTHONPATH` entries of every deployed contract's runners stay on `sys.path` until the VM deactivates
+- Nothing prunes `~/.cache/gltest-direct/`: `roots/` gains a directory for each distinct contract source, `runners/`
+  and `pycache/` keep every runner extracted and compiled, and releases stay in `bundles-v2/` and `trees-v2/`. Delete
+  the directory, or parts of it, while no test runs; it is rebuilt on demand. `extracted/`, left by older versions, is no
+  longer used
 
 ## Example: Complete Test Suite
 

@@ -32,13 +32,26 @@ def _error(client: TestClient, method: str, params: dict) -> str:
     return body["error"]["message"]
 
 
-@pytest.fixture
-def client():
+def _client(embeddings: str | None):
     app = create_app(
-        num_validators=1, llm_provider=None, use_browser=False, verbose=False
+        num_validators=1,
+        llm_provider=None,
+        use_browser=False,
+        verbose=False,
+        embeddings=embeddings,
     )
     with TestClient(app) as c:
         yield c
+
+
+@pytest.fixture
+def client():
+    yield from _client("real")
+
+
+@pytest.fixture
+def mock_client():
+    yield from _client("mock")
 
 
 @pytest.fixture
@@ -110,23 +123,43 @@ def test_in_memory_vecdb_needs_inmem_allocate(client, vecdb):
     assert read(client, vecdb, "allocate_in_memory", []) == ["a:1", "b:3"]
 
 
-def test_sentence_transformers_embed_deterministically(client, vecdb):
-    for text in ("hello", "world"):
+def test_real_model_ranks_by_meaning(client, vecdb):
+    for text in ("a cat sleeps on the sofa", "interest rates went up again"):
         call(client, vecdb, "add_text", [text])
 
-    assert read(client, vecdb, "closest_text", ["world"]) == ["world:0"]
+    [closest] = read(client, vecdb, "closest_text", ["the kitten naps on a couch"])
+    assert closest.startswith("a cat sleeps on the sofa:")
+    assert read(client, vecdb, "closest_text", ["interest rates went up again"]) == [
+        "interest rates went up again:0"
+    ]
 
 
-def test_models_are_mocked_when_embeddings_load_after_another_contract(client):
-    # Direct-mode patches go in with the first contract, before embeddings load
+def test_mock_embeds_by_hash(mock_client):
+    address = _result(mock_client, "sim_deploy", {"code_path": VECDB_CONTRACT})[
+        "contract_address"
+    ]
+    for text in ("hello", "world"):
+        call(mock_client, address, "add_text", [text])
+
+    assert read(mock_client, address, "closest_text", ["world"]) == ["world:0"]
+    # The mock ignores the model; the real loader reads a generated model file
+    assert read(
+        mock_client, address, "embed_from_path", ["/models/all-MiniLM-L6-v2", "x"]
+    ) == [384]
+
+
+def test_models_are_mocked_when_embeddings_load_after_another_contract(mock_client):
     _result(
-        client,
+        mock_client,
         "sim_deploy",
         {"code_path": str(STORAGE_CONTRACT), "args": ["first"]},
     )
-    address = _result(client, "sim_deploy", {"code_path": VECDB_CONTRACT})[
+    address = _result(mock_client, "sim_deploy", {"code_path": VECDB_CONTRACT})[
         "contract_address"
     ]
-    call(client, address, "add_text", ["hello"])
+    call(mock_client, address, "add_text", ["hello"])
 
-    assert read(client, address, "closest_text", ["hello"]) == ["hello:0"]
+    assert read(mock_client, address, "closest_text", ["hello"]) == ["hello:0"]
+    assert read(
+        mock_client, address, "embed_from_path", ["/models/all-MiniLM-L6-v2", "x"]
+    ) == [384]

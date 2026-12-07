@@ -132,3 +132,20 @@ def test_callee_vm_error_aborts_the_caller():
     assert immediate == "user error: immediate refusal"
     assert "immediate refusal" in top_level_immediate
     assert "No LLM mock" in unmocked
+
+
+def test_user_error_after_schema_read_of_the_same_code():
+    """The schema read loads the class in a nested VM context; deploys reuse it,
+    so it must keep the SDK the engine's context runs."""
+    code = Path(CROSS_CALL_CONTRACT).read_bytes()
+    engine = SimEngine(StateStore())
+    engine.activate()
+    try:
+        engine.get_sdk_schema_for_code(code)
+        caller, _ = engine.deploy_from_code(code, b"")
+        callee, _ = engine.deploy_from_code(code, b"")
+        result = engine.call_method(caller, "relay_fail", [callee])
+    finally:
+        engine.deactivate()
+
+    assert result == "user error: callee refused"

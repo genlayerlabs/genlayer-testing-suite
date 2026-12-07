@@ -1,6 +1,11 @@
+# v0.1.0
+# { "Depends": "py-genlayer:latest" }
+
 import genlayer as gl
 
-CHILD_CODE = """
+CHILD_CODE = """# v0.1.0
+# { "Depends": "py-genlayer:latest" }
+
 import genlayer as gl
 
 

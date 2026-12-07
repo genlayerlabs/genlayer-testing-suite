@@ -140,7 +140,9 @@ contract/
 runner.json        # Dependencies
 ```
 
-Contracts that read sibling files via `open("/contract/OtherModule.py")` work — glsim patches `builtins.open` to redirect `/contract/*` paths to the extracted package directory.
+A version file beside `runner.json` names the GenVM version. Contracts that read sibling files via
+`open("/contract/OtherModule.py")` work, as the runners map the package under `/contract/`, see
+[GenVM Libraries](#genvm-libraries).
 
 ### Cross-Contract Calls
 
@@ -151,12 +153,14 @@ Contracts using `gl.contract.deploy()`, `gl.contract.get_at().view()`, and `gl.c
 
 ### GenVM Libraries
 
-Contracts get the real GenVM SDK libraries their `Depends` header names, downloaded from GitHub releases on first use and
-cached at `~/.cache/gltest-direct/`. As in GenVM, a contract that imports `genlayer_embeddings` must depend on
-`py-lib-genlayer-embeddings`; its `VecDB` is the real one. Only `SentenceTransformer` and `SentenceTransformerFromPath`
-are replaced: the models do not ship with the library, so they return deterministic vectors derived from a hash of the
-text, not model embeddings. The contract's version line picks the executor line, see
-[SDK Version Handling](../docs/direct-runner.md#sdk-version-handling)
+Contracts run on the GenVM runners their `Depends` header names, downloaded from GitHub releases on first use and
+cached at `~/.cache/gltest-direct/`, with their `runner.json` actions applied as GenVM applies them: the files they map,
+such as a multi-file contract's `/contract/`, and the variables they set are what the contract sees. As in GenVM, a
+contract that imports `genlayer_embeddings` must depend on `py-lib-genlayer-embeddings`, which brings its `VecDB` and the
+`all-MiniLM-L6-v2` model; `SentenceTransformer` runs that model. `glsim --embeddings mock` replaces the model with
+vectors derived from a hash of the text, for speed, see [Embeddings](../docs/direct-runner.md#embeddings). The
+contract's version line picks the executor line, see
+[Runners and SDK Versions](../docs/direct-runner.md#runners-and-sdk-versions)
 
 ### Snapshots
 
@@ -204,6 +208,8 @@ Options:
   --chain-id ID        Network/chain id reported by RPC (default: 61127)
   --llm-provider P     Default LLM provider, e.g. openai:gpt-4o
   --no-browser         Disable Playwright browser for web requests
+  --embeddings MODE    real runs the embedding model, mock hashes the text
+                       (default: $GLTEST_EMBEDDINGS, else real)
   --verbose, -v        Verbose logging
 ```
 
@@ -229,7 +235,7 @@ SimEngine (wraps gltest.direct)
   ├── VMContext (cheatcodes, mocks)
   ├── InmemManager (per-contract storage)
   ├── Cross-contract hooks
-  └── Embedding model mocks
+  └── GenVM runners (files, environment, embedding models)
   ↓
 StateStore (accounts, transactions, contracts)
 ```
@@ -252,5 +258,12 @@ Each contract gets isolated storage. The VM context persists across requests, en
 
 - **In-memory state**: All state is lost when glsim restarts. Use snapshots within a session.
 - **No appeals**: Consensus runs one round (leader + validators + rotation) but no appeal mechanism.
-- **Embedding models**: `SentenceTransformer` returns hash-derived vectors, so similarity between texts is not meaningful.
+- **Embedding speed**: `SentenceTransformer` runs the real model on the host, about 1.5 s to build once per process;
+  `--embeddings mock` is faster, but similarity between its vectors carries no meaning.
+- **VM error payloads**: a contract's VM error reads `<address>.<method>(): <exception>`, not GenVM's code, such as
+  `invalid_contract ...` or `exit_code 1`. Errors from loading its runners carry the code first, as
+  `invalid_contract major_mismatch: ...`.
+- **Deterministic runners only**: `runner.json` is applied in deterministic mode, and nondeterministic blocks run with
+  the same files and environment, where GenVM takes the `When` `!det` branches for them.
+- **Cache growth**: see [Limitations](../docs/direct-runner.md#limitations) of direct mode.
 - **No gas metering**: Gas-related RPCs return 0.
