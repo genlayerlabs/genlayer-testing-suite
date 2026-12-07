@@ -465,7 +465,9 @@ class TestSetupSdkPaths:
             },
         }
 
-        def fake_extract(_tarball, runner_type, runner_hash=None, version=None):
+        def fake_extract(
+            _tarball, runner_type, runner_hash=None, version=None, contract_version=None
+        ):
             return directories[runner_type]
 
         monkeypatch.setenv("GENVM_PREBUILT_DIR", str(tmp_path / "prebuilt"))
@@ -501,3 +503,213 @@ class TestExtractReleaseTree:
         assert (tree / ".extracted").is_file()
         assert (tree / "payload").read_bytes() == payload
         assert not (tree / "partial-download").exists()
+
+
+class TestContractVersion:
+    """The GenVM version a contract declares, as GenVM's runner parser reads it."""
+
+    @pytest.mark.parametrize(
+        ("header", "version"),
+        [
+            ('# v0.4.0\n# { "Depends": "py-genlayer:latest" }\n', "v0.4.0"),
+            ("#v0.2.0\n", "v0.2.0"),
+            ("// v1.2.3\n", "v1.2.3"),
+            ("-- v0.1.0\n", "v0.1.0"),
+            ('# { "Depends": "py-genlayer:latest" }\n', None),
+            # The header must start the file
+            ("\n# v0.4.0\n", None),
+            ("import genlayer\n", None),
+        ],
+    )
+    def test_single_file_first_comment_line(self, tmp_path, header, version):
+        contract = tmp_path / "contract.py"
+        contract.write_text(header + "import genlayer as gl\n", encoding="utf-8")
+
+        assert sdk_loader.parse_contract_version(contract) == version
+
+    def test_package_version_file_beside_runner_json(self, tmp_path):
+        (tmp_path / "runner.json").write_text("{}", encoding="utf-8")
+        (tmp_path / "version").write_text("v0.4.0\n", encoding="utf-8")
+        init = tmp_path / "__init__.py"
+        init.write_text("# v9.9.9\n", encoding="utf-8")
+
+        assert sdk_loader.parse_contract_version(init) == "v0.4.0"
+
+    def test_runner_json_two_levels_up_is_not_a_package(self, tmp_path):
+        (tmp_path / "runner.json").write_text("{}", encoding="utf-8")
+        (tmp_path / "foo").mkdir()
+        init = tmp_path / "foo" / "__init__.py"
+        init.write_text("# v9.9.9\n", encoding="utf-8")
+
+        assert sdk_loader.parse_contract_version(init) == "v9.9.9"
+
+    def test_gpy_package_version_file(self, tmp_path):
+        (tmp_path / "runner.json").write_text("{}", encoding="utf-8")
+        (tmp_path / "version").write_text("v0.4.0", encoding="utf-8")
+        init = tmp_path / "__init__.gpy"
+        init.write_text("# v9.9.9\n", encoding="utf-8")
+
+        assert sdk_loader.parse_contract_version(init) == "v0.4.0"
+
+    def test_packed_package_version_file_at_archive_root(self, tmp_path):
+        (tmp_path / "runner.json").write_text("{}", encoding="utf-8")
+        (tmp_path / "version").write_text("v0.4.0", encoding="utf-8")
+        (tmp_path / "contract").mkdir()
+        init = tmp_path / "contract" / "__init__.py"
+        init.write_text("import genlayer\n", encoding="utf-8")
+
+        assert sdk_loader.parse_contract_version(init) == "v0.4.0"
+
+    def test_package_without_version_file_takes_the_default(self, tmp_path):
+        (tmp_path / "runner.json").write_text("{}", encoding="utf-8")
+        init = tmp_path / "__init__.py"
+        init.write_text("# v9.9.9\n", encoding="utf-8")
+
+        assert sdk_loader.parse_contract_version(init) is None
+
+
+class TestExecutorLineSelection:
+    """A contract's version line picks the executor line, and so its runners."""
+
+    @staticmethod
+    def _runner(directory, runner_hash, ext):
+        archive = (
+            directory / "py-genlayer" / runner_hash[:2] / f"{runner_hash[2:]}{ext}"
+        )
+        archive.parent.mkdir(parents=True)
+        if ext == ".zip":
+            with zipfile.ZipFile(archive, mode="w") as bundle:
+                bundle.writestr("line", directory.parent.name)
+        else:
+            with tarfile.open(archive, mode="w") as bundle:
+                payload = directory.parent.name.encode()
+                info = tarfile.TarInfo("line")
+                info.size = len(payload)
+                bundle.addfile(info, io.BytesIO(payload))
+
+    @pytest.fixture
+    def tree(self, monkeypatch, tmp_path):
+        """Lines as a prebuilt GenVM tree lays them out: the newest one owns
+        runners/, older ones keep theirs in executor/<version>/legacy-runners."""
+        root = tmp_path / "tree"
+        (root / "executor" / "v2.1.0" / "bin").mkdir(parents=True)
+        self._runner(root / "runners", "aanew", ".zip")
+        self._runner(root / "executor" / "v1.5.0" / "legacy-runners", "aaold", ".tar")
+        self._runner(root / "executor" / "v1.2.0" / "legacy-runners", "aaolder", ".tar")
+        self._runner(root / "executor" / "v1.5.0" / "legacy-runners", "bbold", ".tar")
+        monkeypatch.setattr(sdk_loader, "CACHE_DIR", tmp_path / "cache")
+        return root
+
+    @staticmethod
+    def _line(extracted):
+        return (extracted / "line").read_text()
+
+    @pytest.mark.parametrize("version", [None, "v2.0.0", "v2.9.9", "v*.*.*", "vx"])
+    def test_newest_line_for_its_major_or_no_major(self, tree, version):
+        extracted = sdk_loader._extract_local_runner(
+            tree, "py-genlayer", "aanew", version
+        )
+
+        assert self._line(extracted) == "tree"
+
+    def test_older_major_routes_to_its_newest_line(self, tree):
+        extracted = sdk_loader._extract_local_runner(
+            tree, "py-genlayer", "bbold", "v1.0.0"
+        )
+
+        assert self._line(extracted) == "v1.5.0"
+
+    def test_runners_of_other_lines_are_not_visible(self, tree):
+        # GenVM runs the newest line, whose runner set lacks this hash
+        with pytest.raises(FileNotFoundError, match="aaold"):
+            sdk_loader._extract_local_runner(tree, "py-genlayer", "aaold", "v2.0.0")
+        with pytest.raises(FileNotFoundError, match="aanew"):
+            sdk_loader._extract_local_runner(tree, "py-genlayer", "aanew", "v1.0.0")
+
+    def test_major_the_bundle_does_not_ship_is_rejected(self, tree):
+        with pytest.raises(ValueError, match=r"v3\.0\.0.*major 3.*1, 2"):
+            sdk_loader._extract_local_runner(tree, "py-genlayer", "aanew", "v3.0.0")
+
+    def test_tree_without_line_layout_is_searched_whole(self, monkeypatch, tmp_path):
+        root = tmp_path / "flat"
+        self._runner(root / "some" / "runners", "aanew", ".zip")
+        monkeypatch.setattr(sdk_loader, "CACHE_DIR", tmp_path / "cache")
+
+        extracted = sdk_loader._extract_local_runner(
+            root, "py-genlayer", "aanew", "v0.4.0"
+        )
+
+        assert self._line(extracted) == "some"
+
+
+class TestReleaseTreeLines:
+    """Lines as a GenVM release tree ships them: runners/ serves the current
+    lines, and executor/ names only the legacy line with its own runners."""
+
+    @pytest.fixture
+    def tree(self, monkeypatch, tmp_path):
+        root = tmp_path / "release"
+        TestExecutorLineSelection._runner(root / "runners", "kznew", ".zip")
+        TestExecutorLineSelection._runner(
+            root / "executor" / "v0.2.17" / "legacy-runners", "13old", ".tar"
+        )
+        monkeypatch.setattr(sdk_loader, "CACHE_DIR", tmp_path / "cache")
+        return root
+
+    @pytest.mark.parametrize("version", [None, "v0.1.0", "v0.2.0", "v0.4.0"])
+    def test_every_major_0_contract_runs_on_the_current_runners(self, tree, version):
+        extracted = sdk_loader._extract_local_runner(
+            tree, "py-genlayer", "kznew", version
+        )
+
+        assert (extracted / "line").read_text() == "release"
+
+    def test_major_of_the_current_runners_is_not_taken_from_legacy_lines(self, tree):
+        # Nothing names the major runners/ serves, so it may well be 1
+        extracted = sdk_loader._extract_local_runner(
+            tree, "py-genlayer", "kznew", "v1.0.0"
+        )
+
+        assert (extracted / "line").read_text() == "release"
+
+    def test_missing_runner_names_the_line_that_has_it(self, tree):
+        with pytest.raises(FileNotFoundError, match=r"v0\.2\.17"):
+            sdk_loader._extract_local_runner(tree, "py-genlayer", "13old", "v0.2.0")
+
+
+class TestPrebuiltTreeLines:
+    def test_lines_sharing_runners_all_serve_their_majors(self, monkeypatch, tmp_path):
+        root = tmp_path / "prebuilt"
+        for line in ("v3.0.0", "v4.0.0-rc1", "vendor"):
+            (root / "executor" / line / "bin").mkdir(parents=True)
+        TestExecutorLineSelection._runner(root / "runners", "aanew", ".zip")
+        TestExecutorLineSelection._runner(
+            root / "executor" / "v2.0.0" / "legacy-runners", "aaold", ".tar"
+        )
+        monkeypatch.setattr(sdk_loader, "CACHE_DIR", tmp_path / "cache")
+
+        for version in ("v3.1.0", "v4.0.0"):
+            extracted = sdk_loader._extract_local_runner(
+                root, "py-genlayer", "aanew", version
+            )
+            assert (extracted / "line").read_text() == "prebuilt"
+        with pytest.raises(ValueError, match="major 2, 3, 4"):
+            sdk_loader._extract_local_runner(root, "py-genlayer", "aanew", "v5.0.0")
+
+    @pytest.mark.parametrize(
+        "lines", [("v0.3.0-rc2", "v0.3.0-rc11"), ("v0.3.0", "v0.3.0-rc11")]
+    )
+    def test_lines_differing_in_prerelease_only_are_rejected(
+        self, monkeypatch, tmp_path, lines
+    ):
+        # The manager orders lines without the prerelease and refuses a
+        # manifest with 2 of one major.minor.patch
+        root = tmp_path / "prebuilt"
+        for line in lines:
+            TestExecutorLineSelection._runner(
+                root / "executor" / line / "legacy-runners", "aaold", ".tar"
+            )
+        monkeypatch.setattr(sdk_loader, "CACHE_DIR", tmp_path / "cache")
+
+        with pytest.raises(ValueError, match="differ in prerelease only"):
+            sdk_loader._extract_local_runner(root, "py-genlayer", "aaold", "v0.3.0")

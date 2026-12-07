@@ -58,6 +58,118 @@ def parse_contract_header(contract_path: Path) -> dict[str, str]:
     return deps
 
 
+def _package_root(contract_path: Path) -> Path | None:
+    """Root of the multi-file contract whose entry is contract_path, if it is one.
+
+    In source form runner.json sits beside __init__.py; packed, the archive
+    root holds runner.json and the sources under contract/.
+    """
+    if contract_path.name not in ("__init__.py", "__init__.gpy"):
+        return None
+    roots = [contract_path.parent]
+    if contract_path.parent.name == "contract":
+        roots.append(contract_path.parent.parent)
+    return next((root for root in roots if (root / "runner.json").is_file()), None)
+
+
+def parse_contract_version(contract_path: Path) -> str | None:
+    """The GenVM version a contract declares, or None for the default.
+
+    As GenVM reads it: a package's version file at its root, else the first
+    comment line of the source, when it starts with ``v``.
+    """
+    package_root = _package_root(contract_path)
+    if package_root is not None:
+        version_file = package_root / "version"
+        if not version_file.is_file():
+            return None
+        return version_file.read_text(encoding="utf-8").strip() or None
+
+    with open(contract_path, encoding="utf-8") as f:
+        first_line = f.readline().rstrip("\r\n")
+    for prefix in ("//", "#", "--"):
+        if first_line.startswith(prefix):
+            rest = first_line[len(prefix) :].strip()
+            return rest if rest.startswith("v") else None
+    return None
+
+
+def _declared_major(contract_version: str | None) -> int | None:
+    """The major a version names; None for none, a wildcard or no number."""
+    if contract_version is None:
+        return None
+    major = contract_version.strip().removeprefix("v").split(".")[0]
+    return int(major) if major.isascii() and major.isdigit() else None
+
+
+_LINE_NAME = re.compile(r"v(\d+)\.(\d+)\.(\d+)(-.+)?")
+
+# An executor line: its version, None when the tree does not name it, and the
+# runner directory it loads from
+type _Line = tuple[tuple[int, int, int] | None, Path]
+
+
+def _line_key(name: str) -> tuple[int, int, int] | None:
+    """Version of an executor line's directory name, without the prerelease,
+    which the manager leaves out of the order too."""
+    match = _LINE_NAME.fullmatch(name)
+    if match is None:
+        return None
+    major, minor, patch, _ = match.groups()
+    return int(major), int(minor), int(patch)
+
+
+def _executor_lines(root: Path) -> list[_Line] | None:
+    """Executor lines of a GenVM tree, or None for a tree without that layout.
+
+    A line keeps its own runners in executor/<version>/legacy-runners, or
+    shares runners/. A prebuilt tree names every line under executor/; a
+    release tree names only the legacy ones, and its runners/ serves lines of
+    unknown version.
+    """
+    shared = root / "runners"
+    lines: list[_Line] = []
+    names: dict[tuple[int, int, int], str] = {}
+    for line_dir in sorted(root.glob("executor/*")):
+        key = _line_key(line_dir.name)
+        if key is None or not line_dir.is_dir():
+            continue
+        if key in names:
+            # As the manager refuses such a manifest
+            raise ValueError(
+                f"{root}: executor lines {names[key]} and {line_dir.name} differ "
+                f"in prerelease only, and GenVM orders lines without it"
+            )
+        names[key] = line_dir.name
+        legacy = line_dir / "legacy-runners"
+        if legacy.is_dir():
+            lines.append((key, legacy))
+        elif shared.is_dir():
+            lines.append((key, shared))
+    if shared.is_dir() and all(runners != shared for _, runners in lines):
+        lines.append((None, shared))
+    return lines or None
+
+
+def _select_line(root: Path, lines: list[_Line], contract_version: str | None) -> _Line:
+    """The line the GenVM manager runs a contract on: the newest of its
+    declared major, or the newest when it declares none."""
+    major = _declared_major(contract_version)
+    matching = [
+        line
+        for line in lines
+        if major is None or line[0] is None or line[0][0] == major
+    ]
+    if not matching:
+        shipped = ", ".join(str(m) for m in sorted({key[0] for key, _ in lines if key}))
+        raise ValueError(
+            f"contract declares GenVM {contract_version}, major {major}, but "
+            f"{root} ships executor lines of major {shipped} only"
+        )
+    # A line the tree does not name is its newest
+    return max(matching, key=lambda line: (line[0] is None, line[0] or ()))
+
+
 def _fetch_releases(token: str | None) -> list:
     """Fetch the manager releases, authenticating with token when given."""
     req = urllib.request.Request(
@@ -233,23 +345,56 @@ def _extract_zip(archive: zipfile.ZipFile, destination: Path) -> None:
 
 
 def _extract_local_runner(
-    root: Path, runner_type: str, runner_hash: str | None
+    root: Path,
+    runner_type: str,
+    runner_hash: str | None,
+    contract_version: str | None = None,
 ) -> Path:
-    """Extract a runner from a local prebuilt GenVM tree (GENVM_PREBUILT_DIR); globs
-    any *runners* dir so runners/ and executor/<ver>/legacy-runners/ both match.
-    v0.3 runners ship as .zip, the v0.2 legacy tree still ships .tar."""
+    """Extract a runner of the line contract_version selects from a GenVM tree.
+
+    The tree is a prebuilt one (GENVM_PREBUILT_DIR) or an unpacked release.
+    v0.3+ runners ship as .zip, the v0.2 legacy tree still ships .tar.
+    """
     sub = (
         f"{runner_hash[:2]}/{runner_hash[2:]}"
         if runner_hash and runner_hash.lower() != "latest"
         else "*/*"
     )
-    hits = sorted(
-        hit
-        for ext in RUNNER_ARCHIVE_EXTS
-        for hit in root.glob(f"**/*runners*/{runner_type}/{sub}{ext}")
-    )
-    if not hits:
-        raise FileNotFoundError(f"runner {runner_type}:{runner_hash} not under {root}")
+
+    def find(runner_dirs: list[Path]) -> list[Path]:
+        return sorted(
+            hit
+            for runners in runner_dirs
+            for ext in RUNNER_ARCHIVE_EXTS
+            for hit in runners.glob(f"{runner_type}/{sub}{ext}")
+        )
+
+    lines = _executor_lines(root)
+    if lines is None:
+        # Not a GenVM tree layout: one line, whatever runner dirs it has
+        hits = find(sorted(d for d in root.glob("**/*runners*") if d.is_dir()))
+        if not hits:
+            raise FileNotFoundError(
+                f"runner {runner_type}:{runner_hash} not under {root}"
+            )
+    else:
+        _, runners = _select_line(root, lines, contract_version)
+        hits = find([runners])
+        if not hits:
+            elsewhere = sorted(
+                {
+                    str(d.relative_to(root))
+                    for _, d in lines
+                    if d != runners and find([d])
+                }
+            )
+            hint = f"; only {', '.join(elsewhere)} ships it" if elsewhere else ""
+            raise FileNotFoundError(
+                f"runner {runner_type}:{runner_hash} is not in "
+                f"{runners.relative_to(root)} of {root}, the executor line GenVM "
+                f"runs a contract declaring {contract_version or 'no version'} "
+                f"on{hint}"
+            )
     archive = hits[-1]
     dest = (
         CACHE_DIR
@@ -309,11 +454,15 @@ def extract_runner(
     runner_type: str,
     runner_hash: str | None = None,
     version: str | None = None,
+    contract_version: str | None = None,
 ) -> Path:
-    """Resolve a runner dir from a local prebuilt tree or a downloaded release."""
+    """Resolve a runner dir from a local prebuilt tree or a downloaded release,
+    in the executor line contract_version selects."""
     prebuilt = os.environ.get("GENVM_PREBUILT_DIR")
     if prebuilt:
-        return _extract_local_runner(Path(prebuilt), runner_type, runner_hash)
+        return _extract_local_runner(
+            Path(prebuilt), runner_type, runner_hash, contract_version
+        )
     if tarball_path is None:
         raise ValueError("tarball_path is required unless GENVM_PREBUILT_DIR is set")
     if version is None:
@@ -322,7 +471,7 @@ def extract_runner(
     else:
         tree_version = version
     tree = _extract_release_tree(tarball_path, tree_version)
-    return _extract_local_runner(tree, runner_type, runner_hash)
+    return _extract_local_runner(tree, runner_type, runner_hash, contract_version)
 
 
 def parse_runner_manifest(runner_dir: Path) -> dict[str, str]:
@@ -356,8 +505,10 @@ def setup_sdk_paths(
     Returns list of paths added to sys.path.
     """
     contract_deps = {}
+    contract_version: str | None = None
     if contract_path and contract_path.exists():
         contract_deps = parse_contract_header(contract_path)
+        contract_version = parse_contract_version(contract_path)
 
     tarball: Path | None = None
     if not os.environ.get("GENVM_PREBUILT_DIR"):
@@ -365,36 +516,36 @@ def setup_sdk_paths(
             version = resolve_version()
         tarball = download_artifacts(version)
 
-    runner_hash = contract_deps.get(RUNNER_TYPE)
-    runner_dir = extract_runner(tarball, RUNNER_TYPE, runner_hash, version)
+    def extract(runner_type: str, runner_hash: str | None) -> Path:
+        return extract_runner(
+            tarball, runner_type, runner_hash, version, contract_version
+        )
+
+    runner_dir = extract(RUNNER_TYPE, contract_deps.get(RUNNER_TYPE))
 
     runner_deps = parse_runner_manifest(runner_dir)
 
     std_hash = runner_deps.get(STD_LIB_TYPE)
     std_dir: Path | None = None
     if std_hash:
-        std_dir = extract_runner(tarball, STD_LIB_TYPE, std_hash, version)
+        std_dir = extract(STD_LIB_TYPE, std_hash)
 
     cloudpickle_hash = runner_deps.get(CLOUDPICKLE_TYPE)
     cloudpickle_dir: Path | None = None
     if cloudpickle_hash:
-        cloudpickle_dir = extract_runner(
-            tarball, CLOUDPICKLE_TYPE, cloudpickle_hash, version
-        )
+        cloudpickle_dir = extract(CLOUDPICKLE_TYPE, cloudpickle_hash)
 
     embeddings_hash = contract_deps.get(EMBEDDINGS_TYPE)
     embeddings_dir: Path | None = None
     proto_dir: Path | None = None
     if embeddings_hash:
-        embeddings_dir = extract_runner(
-            tarball, EMBEDDINGS_TYPE, embeddings_hash, version
-        )
+        embeddings_dir = extract(EMBEDDINGS_TYPE, embeddings_hash)
         embeddings_deps = parse_runner_manifest(embeddings_dir)
         proto_hash = embeddings_deps.get(PROTOBUF_TYPE) or runner_deps.get(
             PROTOBUF_TYPE
         )
         if proto_hash:
-            proto_dir = extract_runner(tarball, PROTOBUF_TYPE, proto_hash, version)
+            proto_dir = extract(PROTOBUF_TYPE, proto_hash)
 
     added_paths = []
 
