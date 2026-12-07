@@ -229,7 +229,7 @@ def decode_gen_call_data(hex_data: str) -> tuple:
 
 
 def decode_calldata_bytes(raw: bytes) -> dict:
-    """Decode ULEB128 calldata bytes → dict with method, args, kwargs.
+    """Decode ULEB128 calldata bytes into a dict.
 
     Uses genlayer_py.abi.calldata.decode().
     """
@@ -237,11 +237,15 @@ def decode_calldata_bytes(raw: bytes) -> dict:
     if decoded is None:
         return {"method": None, "args": [], "kwargs": {}}
 
-    # calldata.decode returns a dict like {"method": "name", "args": [...], "kwargs": {...}}
-    # or for constructor: {"method": None, "args": [...], "kwargs": {...}}
+    # A call's dict names its method, see calldata_method; a constructor's has none
     if isinstance(decoded, dict):
         return decoded
     return {"method": None, "args": [decoded], "kwargs": {}}
+
+
+def calldata_method(cd: dict) -> str | None:
+    """Method name of call calldata: the SDK keys it by "", older callers by "method"."""
+    return cd.get("", cd.get("method"))
 
 
 def encode_calldata_result(value) -> bytes:
