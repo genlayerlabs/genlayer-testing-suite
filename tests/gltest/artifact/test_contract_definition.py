@@ -1,3 +1,5 @@
+import io
+import zipfile
 from pathlib import Path
 
 import pytest
@@ -79,3 +81,22 @@ def test_current_style_gl_contract_base_from_path():
     )
 
     assert contract_definition.contract_name == "CurrentStyleContract"
+
+
+def test_multi_file_version_file_is_packed_at_the_archive_root(tmp_path):
+    (tmp_path / "__init__.py").write_text("import genlayer as gl\n")
+    (tmp_path / "runner.json").write_text("{}")
+    (tmp_path / "version").write_text("v0.4.0\n")
+    (tmp_path / "helper.py").write_text("X = 1\n")
+
+    code = compute_contract_code(tmp_path / "__init__.py", tmp_path / "runner.json")
+
+    assert isinstance(code, bytes)
+    with zipfile.ZipFile(io.BytesIO(code)) as archive:
+        assert sorted(archive.namelist()) == [
+            "contract/__init__.py",
+            "contract/helper.py",
+            "runner.json",
+            "version",
+        ]
+        assert archive.read("version") == b"v0.4.0\n"

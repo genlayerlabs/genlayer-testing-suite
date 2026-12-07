@@ -155,7 +155,8 @@ Contracts get the real GenVM SDK libraries their `Depends` header names, downloa
 cached at `~/.cache/gltest-direct/`. As in GenVM, a contract that imports `genlayer_embeddings` must depend on
 `py-lib-genlayer-embeddings`; its `VecDB` is the real one. Only `SentenceTransformer` and `SentenceTransformerFromPath`
 are replaced: the models do not ship with the library, so they return deterministic vectors derived from a hash of the
-text, not model embeddings
+text, not model embeddings. The contract's version line picks the executor line, see
+[SDK Version Handling](../docs/direct-runner.md#sdk-version-handling)
 
 ### Snapshots
 

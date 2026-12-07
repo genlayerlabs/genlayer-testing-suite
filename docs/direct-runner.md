@@ -356,10 +356,11 @@ direct_vm.check_pickling = True
 
 ## SDK Version Handling
 
-Direct mode automatically downloads and caches the correct GenLayer SDK version based on contract headers:
+Direct mode and glsim download and cache the GenVM release `GENVM_VERSION` names, or the newest one, and load the SDK
+runners the contract's header depends on:
 
 ```python
-# Contract with version header
+# v0.4.0
 # { "Depends": "py-genlayer:abc123..." }
 
 import genlayer as gl
@@ -367,6 +368,17 @@ import genlayer as gl
 class MyContract(gl.contract.Contract):
     ...
 ```
+
+The first comment line, `# v0.4.0`, is the GenVM version the contract is written for; a multi-file contract keeps it in
+a `version` file beside its `runner.json`. As the GenVM manager does, the major of that version picks the executor line,
+the newest line of that major, and runners are looked up only among that line's. Without a version line the contract
+runs on the newest line. A prebuilt tree (`GENVM_PREBUILT_DIR`) names its lines, so a major it ships no line for fails
+the deploy; a release does not name the line its `runners/` serve, so any major runs there. As in the manager, a
+prerelease suffix does not order lines, and a tree with 2 lines of 1 version, such as `v0.3.0` and `v0.3.0-rc1`, is
+rejected.
+
+Every GenVM line so far is major 0, so contracts run on the newest line whatever they declare, and runners only the v0.2
+line ships, kept in `executor/v0.2.17/legacy-runners`, no longer load; the error names the line that has them.
 
 SDKs are cached in `~/.cache/gltest-direct/`.
 
