@@ -36,7 +36,6 @@ from gltest.direct.sdk_compat import (
 )
 from gltest.direct.vm import InmemManager, VMContext
 
-from .genvm_stubs import install_genvm_stubs
 from .state import StateStore
 from .tx_decoder import decode_calldata_bytes, encode_calldata_result
 
@@ -102,7 +101,6 @@ class SimEngine:
         activation_ctx.__enter__()
         self._activation_ctx = activation_ctx
         self._activated = True
-        install_genvm_stubs()
         self._install_cloudpickle_bypass()
         self.install_cross_contract_hook()
         self._install_vfs_open_patch()

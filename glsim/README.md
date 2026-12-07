@@ -149,14 +149,13 @@ Contracts using `gl.contract.deploy()`, `gl.contract.get_at().view()`, and `gl.c
 - **CallContract** — calls method on deployed contract, returns result
 - **EmitInternalMessage** — fire-and-forget call (no return value)
 
-### GenVM Library Stubs
+### GenVM Libraries
 
-Contracts that depend on GenVM-only libraries (e.g. `genlayer_embeddings`) work via built-in stubs:
-- `VecDB` — in-memory vector store with insert/knn
-- `SentenceTransformer` — returns deterministic pseudo-embeddings
-- `EuclideanDistanceSquared` — distance metric stub
-
-The stubs are automatically installed when glsim starts. The real GenVM SDK libraries (`py-genlayer`, `py-lib-genlayer-std`) are downloaded from GitHub releases on first use and cached at `~/.cache/gltest-direct/`.
+Contracts get the real GenVM SDK libraries their `Depends` header names, downloaded from GitHub releases on first use and
+cached at `~/.cache/gltest-direct/`. As in GenVM, a contract that imports `genlayer_embeddings` must depend on
+`py-lib-genlayer-embeddings`; its `VecDB` is the real one. Only `SentenceTransformer` and `SentenceTransformerFromPath`
+are replaced: the models do not ship with the library, so they return deterministic vectors derived from a hash of the
+text, not model embeddings
 
 ### Snapshots
 
@@ -229,7 +228,7 @@ SimEngine (wraps gltest.direct)
   ├── VMContext (cheatcodes, mocks)
   ├── InmemManager (per-contract storage)
   ├── Cross-contract hooks
-  └── GenVM stubs
+  └── Embedding model mocks
   ↓
 StateStore (accounts, transactions, contracts)
 ```
@@ -252,5 +251,5 @@ Each contract gets isolated storage. The VM context persists across requests, en
 
 - **In-memory state**: All state is lost when glsim restarts. Use snapshots within a session.
 - **No appeals**: Consensus runs one round (leader + validators + rotation) but no appeal mechanism.
-- **GenVM-only libraries**: Stubs provide basic functionality but not full fidelity (e.g., VecDB uses simple L2 distance, not cover trees).
+- **Embedding models**: `SentenceTransformer` returns hash-derived vectors, so similarity between texts is not meaningful.
 - **No gas metering**: Gas-related RPCs return 0.

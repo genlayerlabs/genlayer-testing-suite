@@ -176,6 +176,10 @@ def _patch_run_nondet_for_direct_mode() -> None:
     except ImportError:
         return
 
+    # Embedding models are not available in direct mode. A later contract may be
+    # the first to put genlayer_embeddings on the path, so this runs every time
+    _mock_embeddings_for_direct_mode()
+
     if getattr(gl_vm, "_direct_mode_patched", False):
         return
 
@@ -183,9 +187,6 @@ def _patch_run_nondet_for_direct_mode() -> None:
     gl_vm.run_nondet = run_nondet
     gl_vm.run_nondet_default = run_nondet
     gl_vm._direct_mode_patched = True
-
-    # Also mock embeddings (ONNX model not available in direct mode)
-    _mock_embeddings_for_direct_mode()
 
 
 class _DirectRunNondet:
@@ -227,11 +228,12 @@ class _DirectRunNondet:
 
 
 def _mock_embeddings_for_direct_mode() -> None:
-    """Replace genlayer_embeddings.SentenceTransformer with a deterministic mock.
+    """Replace genlayer_embeddings' model loaders with a deterministic mock.
 
-    The real SentenceTransformer requires ONNX model files set via
-    GENLAYER_EMBEDDINGS_MODELS env var. In direct mode we generate
-    deterministic 384-dim vectors from text hashes instead.
+    The real SentenceTransformer and SentenceTransformerFromPath require ONNX
+    model files, found through the GENLAYER_EMBEDDINGS_MODELS env var. In
+    direct mode we generate deterministic 384-dim vectors from text hashes
+    instead.
     """
     try:
         # SDK is downloaded at runtime
@@ -258,6 +260,7 @@ def _mock_embeddings_for_direct_mode() -> None:
         return _embed
 
     gle.SentenceTransformer = _mock_sentence_transformer
+    gle.SentenceTransformerFromPath = _mock_sentence_transformer
     gle._direct_mode_patched = True
 
 
