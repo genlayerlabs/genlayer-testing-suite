@@ -100,3 +100,25 @@ def test_multi_file_version_file_is_packed_at_the_archive_root(tmp_path):
             "version",
         ]
         assert archive.read("version") == b"v0.4.0\n"
+
+
+def test_multi_file_packs_files_only_and_keeps_nested_packages(tmp_path):
+    # The v0.4 executor rejects directory entries; subpackages need __init__.py
+    (tmp_path / "__init__.py").write_text("import genlayer as gl\n")
+    (tmp_path / "runner.json").write_text("{}")
+    (tmp_path / "sub").mkdir()
+    (tmp_path / "sub" / "__init__.py").write_text("")
+    (tmp_path / "sub" / "runner.json").write_text("data")
+    (tmp_path / "sub" / "mod.py").write_text("Y = 2\n")
+
+    code = compute_contract_code(tmp_path / "__init__.py", tmp_path / "runner.json")
+
+    assert isinstance(code, bytes)
+    with zipfile.ZipFile(io.BytesIO(code)) as archive:
+        assert sorted(archive.namelist()) == [
+            "contract/__init__.py",
+            "contract/sub/__init__.py",
+            "contract/sub/mod.py",
+            "contract/sub/runner.json",
+            "runner.json",
+        ]

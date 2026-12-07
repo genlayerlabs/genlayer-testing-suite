@@ -80,8 +80,11 @@ def compute_contract_code(
         if version_file_path.is_file():
             root_files["version"] = version_file_path
         for file_path in main_file_dir.rglob("*"):
-            if file_path.name in ["runner.json", "__init__.py"] or (
-                file_path == version_file_path
+            # Entries are files only: GenVM rejects a directory entry
+            if file_path.is_dir() or file_path in (
+                main_file_path,
+                runner_file_path,
+                version_file_path,
             ):
                 continue
             rel_path = file_path.relative_to(main_file_dir)
