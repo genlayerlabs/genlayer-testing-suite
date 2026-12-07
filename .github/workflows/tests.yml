@@ -6,7 +6,8 @@ on:
       - 'v*-dev'
   workflow_call:
   pull_request:
-    types: [opened, reopened, synchronize, ready_for_review]
+    # edited: a new title or body changes what the commit message checks see
+    types: [opened, reopened, synchronize, edited, ready_for_review]
 
 jobs:
   test-with-python:
@@ -72,9 +73,22 @@ jobs:
       - name: Check | Run Pre-commit Hooks
         run: uv run --locked pre-commit run --all-files --show-diff-on-failure
 
+  commit-messages:
+    name: Commit messages
+    runs-on: ubuntu-latest
+    steps:
+      - name: Setup | Checkout Repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # Policy in .github/pr-lint.toml
+      - name: Check | PR Title, Body and Commits
+        uses: genlayerlabs/github-actions/pr-lint@5a7504488371bd022f8b0a383deb7f044157e39b # main
+
   validate-end:
     name: validate-end
-    needs: [test-with-python, pre-commit]
+    needs: [test-with-python, pre-commit, commit-messages]
     # Runs even when a dependency fails, since a skipped required check counts as passed
     if: always()
     runs-on: ubuntu-latest
