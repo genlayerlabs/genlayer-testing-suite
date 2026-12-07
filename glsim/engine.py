@@ -32,14 +32,41 @@ from gltest.direct.loader import (
 from gltest.direct.sdk_compat import (
     import_address,
     import_calldata,
+    import_vm_result_abi,
     sync_message_context,
 )
 from gltest.direct.vm import InmemManager, VMContext
+from gltest.direct.wasi_mock import ContractRollback, MockNotFoundError
 
 from .state import StateStore
-from .tx_decoder import decode_calldata_bytes, encode_calldata_result
+from .tx_decoder import (
+    calldata_method,
+    decode_calldata_bytes,
+    encode_calldata_result,
+)
 
 _real_open = builtins.open
+
+
+class CalleeVMError(BaseException):
+    """A cross-contract call hit a VM error the caller did not opt to catch.
+
+    GenVM traps the caller then, so this derives from ``BaseException``: contract
+    code's ``except Exception`` must not swallow it on its way to the top level.
+    """
+
+
+class ContractVMError(RuntimeError):
+    """A top-level call or deploy aborted by a callee's VM error."""
+
+
+class HarnessError(BaseException):
+    """Carries a harness failure in a callee, such as a missing mock, past
+    contract code to the top level, which re-raises ``error``."""
+
+    def __init__(self, error: Exception):
+        super().__init__(error)
+        self.error = error
 
 
 class SimEngine:
@@ -227,11 +254,18 @@ class SimEngine:
         # Deploy: reuse cached class for same file to avoid SDK re-import errors
         path_key = str(path)
         cached_cls = self._class_cache.get(path_key)
-        if cached_cls is not None:
-            instance = _allocate_contract(cached_cls, self.vm, *args, **kwargs)
-        else:
-            self._reset_contract_registry()
-            instance = deploy_contract(path, self.vm, *args, sdk_version=None, **kwargs)
+        try:
+            if cached_cls is not None:
+                instance = _allocate_contract(cached_cls, self.vm, *args, **kwargs)
+            else:
+                self._reset_contract_registry()
+                instance = deploy_contract(
+                    path, self.vm, *args, sdk_version=None, **kwargs
+                )
+        except CalleeVMError as e:
+            raise ContractVMError(str(e)) from None
+        except HarnessError as e:
+            raise e.error from None
 
         # deploy_contract() may clobber vm._contract_address with sha256(path) —
         # restore the real address and sync genlayer.message.
@@ -312,6 +346,10 @@ class SimEngine:
         self._call_depth += 1
         try:
             result = method(*args, **kwargs)
+        except CalleeVMError as e:
+            raise ContractVMError(str(e)) from None
+        except HarnessError as e:
+            raise e.error from None
         finally:
             self._call_depth -= 1
 
@@ -481,7 +519,7 @@ class SimEngine:
         Returns (result, result_encoded_bytes).
         """
         cd = decode_calldata_bytes(calldata_bytes)
-        method = cd.get("method")
+        method = calldata_method(cd)
         args = cd.get("args", [])
         kwargs = cd.get("kwargs", {})
 
@@ -839,13 +877,24 @@ class SimEngine:
         """Handle gl.contract.get_at().view().method() from within a running contract."""
         calldata = import_calldata()
         Address = import_address()
+        UserError, ResultCode = import_vm_result_abi()
         self._ensure_direct_mode_runtime_patches()
 
         address: Any = data.get("address")
         calldata_obj = data.get("calldata", {})
-        method_name = calldata_obj.get("method")
+        method_name = calldata_method(calldata_obj)
         args = calldata_obj.get("args", [])
         kwargs = calldata_obj.get("kwargs", {})
+        catch_vm_error = bool(data.get("catch_vm_error", False))
+
+        def vm_error(message: str) -> bytes:
+            # GenVM traps the caller on a callee VM error unless it opted to catch it
+            if not catch_vm_error:
+                raise CalleeVMError(message)
+            return bytes([ResultCode.VM_ERROR]) + message.encode("utf-8")
+
+        if not isinstance(method_name, str):
+            return vm_error("No method in calldata")
 
         # Normalize address
         if isinstance(address, Address):
@@ -858,11 +907,10 @@ class SimEngine:
 
         instance = self._instances.get(addr_key)
         if instance is None:
-            error_msg = f"Contract not found at {addr_key}"
             print(
                 f"[cross-contract] MISS: {addr_key} not in _instances ({list(self._instances.keys())})"
             )
-            return bytes([1]) + error_msg.encode("utf-8")
+            return vm_error(f"Contract not found at {addr_key}")
 
         # Save parent context
         parent_storage = vm._storage
@@ -888,11 +936,16 @@ class SimEngine:
             print(
                 f"[cross-contract] {addr_key}.{method_name}() → OK (result type={type(result).__name__})"
             )
-            return bytes([0]) + encoded  # ResultCode.RETURN = success
-        except Exception as e:
-            error_msg = str(e)
-            print(f"[cross-contract] {addr_key}.{method_name}() → ERROR: {error_msg}")
-            return bytes([1]) + error_msg.encode("utf-8")
+            return bytes([ResultCode.RETURN]) + encoded
+        except (UserError, ContractRollback) as e:
+            print(f"[cross-contract] {addr_key}.{method_name}() → USER ERROR: {e.data}")
+            return bytes([ResultCode.USER_ERROR]) + calldata.encode(e.data)
+        except MockNotFoundError as e:
+            # A harness failure, not a contract one: contract code must not catch it
+            raise HarnessError(e) from e
+        except (Exception, CalleeVMError) as e:
+            print(f"[cross-contract] {addr_key}.{method_name}() → ERROR: {e!r}")
+            return vm_error(f"{addr_key}.{method_name}(): {e}")
         finally:
             vm._storage = parent_storage
             vm._contract_address = parent_contract_address
@@ -904,7 +957,7 @@ class SimEngine:
 
         address: Any = data.get("address")
         calldata_obj = data.get("calldata", {})
-        method_name = calldata_obj.get("", calldata_obj.get("method"))
+        method_name = calldata_method(calldata_obj)
         args = calldata_obj.get("args", [])
         kwargs = calldata_obj.get("kwargs", {})
         print(f"[PostMessage] enqueueing {method_name} to {address}")

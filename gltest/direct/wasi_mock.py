@@ -166,6 +166,9 @@ def _handle_gl_call(vm: VMContext, request: Any) -> Any:
         vm._returned = True
         return None
 
+    if "UserError" in request:
+        raise ContractRollback(request["UserError"])
+
     if "Rollback" in request:
         raise ContractRollback(request["Rollback"])
 
@@ -390,11 +393,16 @@ def patched_fdopen(fd_arg: int, mode: str = "r", *args, **kwargs):
 
 
 class ContractRollback(Exception):
-    """Raised when a contract calls gl.rollback()."""
+    """Raised when a contract ends with a user error it did not raise as an exception.
 
-    def __init__(self, message: str):
-        self.message = message
-        super().__init__(message)
+    That is ``gl.vm.UserError.immediate``, or ``gl.rollback`` of older SDKs.
+    ``data`` is the error's calldata, ``message`` its text.
+    """
+
+    def __init__(self, data: Any):
+        self.data = data
+        self.message = data if isinstance(data, str) else repr(data)
+        super().__init__(self.message)
 
 
 class MockNotFoundError(Exception):

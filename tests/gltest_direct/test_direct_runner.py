@@ -23,6 +23,19 @@ from gltest.direct.wasi_mock import ContractRollback
 # Path to example contracts
 CONTRACTS_DIR = Path(__file__).parent.parent / "examples" / "contracts"
 
+IMMEDIATE_CONTRACT = """# { "Depends": "py-genlayer:latest" }
+import genlayer as gl
+
+
+class Immediate(gl.contract.Contract):
+    def __init__(self):
+        pass
+
+    @gl.public.write
+    def refuse(self) -> None:
+        gl.vm.UserError.immediate({"code": 7})
+"""
+
 
 class TestVMContext:
     """Tests for VMContext basics."""
@@ -212,6 +225,18 @@ class TestExpectRevert:
 
         with vm.expect_revert("Test error"):
             raise ContractRollback("Test error occurred")
+
+    def test_immediate_user_error_reverts(self, direct_vm, direct_deploy, tmp_path):
+        """gl.vm.UserError.immediate ends the call with its data as a user error."""
+        contract = tmp_path / "immediate.py"
+        contract.write_text(IMMEDIATE_CONTRACT)
+        immediate = direct_deploy(str(contract))
+
+        with pytest.raises(ContractRollback) as info:
+            immediate.refuse()
+        assert info.value.data == {"code": 7}
+        with direct_vm.expect_revert("7"):
+            immediate.refuse()
 
     def test_expect_revert_fails_if_no_revert(self):
         """expect_revert fails if call succeeds."""

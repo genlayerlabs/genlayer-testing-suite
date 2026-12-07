@@ -146,7 +146,7 @@ Contracts that read sibling files via `open("/contract/OtherModule.py")` work �
 
 Contracts using `gl.contract.deploy()`, `gl.contract.get_at().view()`, and `gl.contract.get_at().emit()` work. glsim handles:
 - **EmitInternalDeployMessage** — deploys child contract with isolated storage
-- **CallContract** — calls method on deployed contract, returns result
+- **CallContract** — calls method on deployed contract, returns result; as in GenVM, a callee user error reaches the caller as `gl.vm.UserError`, and a callee VM error aborts the caller unless it calls with `view(catch_vm_error=True)`
 - **EmitInternalMessage** — fire-and-forget call (no return value)
 
 ### GenVM Libraries
