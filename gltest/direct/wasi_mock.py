@@ -45,6 +45,27 @@ def get_vm() -> VMContext:
     return vm
 
 
+def get_vm_or_none() -> VMContext | None:
+    return getattr(_local, "vm", None)
+
+
+type _State = tuple[VMContext, int, dict]
+
+
+def save_state() -> _State | None:
+    """The active VM context and its fds, None without one."""
+    vm = getattr(_local, "vm", None)
+    if vm is None:
+        return None
+    return vm, _local.fd_counter, _local.fd_buffers
+
+
+def restore_state(state: _State) -> None:
+    """Make a saved context active again, closing what replaced it."""
+    clear_vm()
+    _local.vm, _local.fd_counter, _local.fd_buffers = state
+
+
 def clear_vm() -> None:
     """Clear the VM context and clean up resources."""
     if hasattr(_local, "fd_buffers"):

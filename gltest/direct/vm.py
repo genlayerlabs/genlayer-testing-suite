@@ -21,6 +21,7 @@ from re import Pattern
 from typing import Any
 from unittest.mock import patch
 
+from . import runner_root, sdk_loader
 from .sdk_compat import import_address, import_address_u256, sync_message_context
 from .types import WebMock
 
@@ -207,6 +208,9 @@ class VMContext:
     # Pickling validation (opt-in)
     _check_pickling: bool = False
 
+    # Embedding models: "real", "mock", or None for GLTEST_EMBEDDINGS or the default
+    _embeddings: str | None = None
+
     # Strict mock tracking (opt-in)
     _strict_mocks: bool = False
     _web_mocks_hit: set[int] = field(default_factory=set)
@@ -267,6 +271,21 @@ class VMContext:
     @check_pickling.setter
     def check_pickling(self, val: bool) -> None:
         self._check_pickling = val
+
+    @property
+    def embeddings(self) -> str | None:
+        """How genlayer_embeddings' SentenceTransformer embeds: ``"real"`` runs
+        the model, ``"mock"`` hashes the text. None defers to GLTEST_EMBEDDINGS,
+        then the default. Applies to contracts deployed after it is set."""
+        return self._embeddings
+
+    @embeddings.setter
+    def embeddings(self, mode: str | None) -> None:
+        from .loader import check_embeddings_mode
+
+        if mode is not None:
+            check_embeddings_mode(mode, "VMContext.embeddings")
+        self._embeddings = mode
 
     @property
     def strict_mocks(self) -> bool:
@@ -395,7 +414,10 @@ class VMContext:
         else:
             wrapped = gl_vm.Return(calldata=stored_result)
 
-        return validator_fn(wrapped)
+        from .loader import validator_root
+
+        with runner_root.use_root(validator_root(validator_fn)):
+            return validator_fn(wrapped)
 
     def clear_validators(self) -> None:
         """Clear the captured validator list."""
@@ -487,10 +509,15 @@ class VMContext:
                     return warped.astimezone(tz)
                 return warped.replace(tzinfo=None)
 
+        # A context activated inside another, as glsim's schema reads are,
+        # hands the outer one back on exit
+        outer = wasi_mock.save_state()
         with ExitStack() as stack:
             wasi_mock.set_vm(self)
             sys.modules["_genlayer_wasi"] = wasi_mock
 
+            pycache = str(sdk_loader.CACHE_DIR / "pycache")
+            stack.enter_context(runner_root.activation(pycache))
             stack.enter_context(patch("os.fdopen", wasi_mock.patched_fdopen))
             stack.enter_context(patch.object(_dt_module, "datetime", _WarpedDatetime))
             stack.callback(self._cleanup_after_deactivate)
@@ -498,9 +525,11 @@ class VMContext:
             try:
                 yield self
             finally:
-                if "_genlayer_wasi" in sys.modules:
-                    del sys.modules["_genlayer_wasi"]
-                wasi_mock.clear_vm()
+                if outer is None:
+                    sys.modules.pop("_genlayer_wasi", None)
+                    wasi_mock.clear_vm()
+                else:
+                    wasi_mock.restore_state(outer)
 
     def _cleanup_after_deactivate(self) -> None:
         """Clean up resources after VM deactivation."""
@@ -518,8 +547,12 @@ class VMContext:
                 pass
             self._original_stdin_fd = None
 
-        # Collect SDK root paths before removing them from sys.path
-        sdk_roots = [p for p in sys.path if "gltest-direct" in p]
+        # A nested context leaves its modules to the enclosing one, see
+        # paths_to_drop
+        if runner_root.nested():
+            return
+
+        sdk_roots = [p.rstrip("/") + "/" for p in runner_root.paths_to_drop()]
 
         # Remove all modules loaded from SDK paths (path-based eviction).
         # This catches genlayer.*, genlayer_embeddings.*, and any future
@@ -536,7 +569,9 @@ class VMContext:
             sys.modules.pop(mod, None)
 
         # Remove SDK cache paths from sys.path to avoid stale SDK version conflicts
-        sys.path[:] = [p for p in sys.path if "gltest-direct" not in p]
+        dropped = runner_root.paths_to_drop()
+        sys.path[:] = [p for p in sys.path if p not in dropped]
+        runner_root.forget_paths(dropped)
 
     def _match_web_mock(self, url: str, method: str = "GET") -> WebMock | None:
         for i, (pattern, response) in enumerate(self._web_mocks):

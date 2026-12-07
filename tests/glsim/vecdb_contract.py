@@ -87,10 +87,9 @@ class VecDBContract(gl.contract.Contract):
 
     @gl.public.view
     def closest_text(self, text: str) -> list[str]:
-        for embed in (
-            gle.SentenceTransformer("all-MiniLM-L6-v2"),
-            gle.SentenceTransformerFromPath("/models/all-MiniLM-L6-v2"),
-        ):
-            assert embed(text).shape == (384,)
         query = gle.SentenceTransformer("all-MiniLM-L6-v2")(text)
         return [f"{el.value}:{float(el.distance):g}" for el in self.texts.knn(query, 1)]
+
+    @gl.public.view
+    def embed_from_path(self, path: str, text: str) -> list[int]:
+        return list(gle.SentenceTransformerFromPath(path)(text).shape)

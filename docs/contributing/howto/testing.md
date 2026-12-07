@@ -7,7 +7,7 @@
 | CLI and config | `tests/gltest_cli/` | nothing | `Tests` |
 | Framework | `tests/gltest/` | nothing | `Tests` |
 | glsim | `tests/glsim/` | the `sim` extra; the GenLayer SDK, downloaded on first use | `Tests` |
-| Direct mode, unit | `tests/gltest_direct/test_sdk_loader.py` | nothing | `Tests` |
+| Direct mode, unit | `test_sdk_loader.py`, `test_runners.py`, `test_runner_root.py` in `tests/gltest_direct/` | nothing | `Tests` |
 | Direct mode, integration | the rest of `tests/gltest_direct/` | the GenLayer SDK, downloaded on first use | no |
 | Release policy | `tests/test_release_version.py` | nothing | `Tests` |
 | Examples | `tests/examples/` | a running network and funded accounts | no |
@@ -23,7 +23,7 @@ uv sync --extra sim
 uv run gltest tests/gltest_cli/
 uv run gltest tests/gltest/
 uv run gltest tests/glsim/
-uv run gltest tests/gltest_direct/test_sdk_loader.py
+uv run gltest tests/gltest_direct/test_sdk_loader.py tests/gltest_direct/test_runners.py tests/gltest_direct/test_runner_root.py
 uv run pytest tests/test_release_version.py
 ```
 

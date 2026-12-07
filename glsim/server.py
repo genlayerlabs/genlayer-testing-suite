@@ -1283,8 +1283,13 @@ def create_app(
     use_browser: bool = False,
     verbose: bool = False,
     seed: str | None = None,
+    embeddings: str | None = None,
 ) -> FastAPI:
-    """Create and configure the glsim FastAPI app."""
+    """Create and configure the glsim FastAPI app.
+
+    ``embeddings`` is ``"real"`` or ``"mock"``, see ``VMContext.embeddings``;
+    None defers to GLTEST_EMBEDDINGS, then the default.
+    """
 
     web_handler = None
     llm_handler = None
@@ -1303,6 +1308,7 @@ def create_app(
         llm_handler=llm_handler,
         num_validators=num_validators,
         max_rotations=max_rotations,
+        embeddings=embeddings,
     )
 
     @asynccontextmanager

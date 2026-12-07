@@ -2,6 +2,8 @@
 
 import argparse
 
+from gltest.direct.loader import DEFAULT_EMBEDDINGS, EMBEDDINGS_ENV, EMBEDDINGS_MODES
+
 from .state import DEFAULT_CHAIN_ID
 
 
@@ -41,6 +43,16 @@ def main():
         action="store_true",
         help="Disable Playwright browser for web requests (use httpx only)",
     )
+    parser.add_argument(
+        "--embeddings",
+        choices=EMBEDDINGS_MODES,
+        default=None,
+        help=(
+            "How contracts embed text with genlayer_embeddings: real runs the "
+            f"model, mock hashes the text (default: ${EMBEDDINGS_ENV}, else "
+            f"{DEFAULT_EMBEDDINGS})"
+        ),
+    )
     parser.add_argument("--verbose", "-v", action="store_true", help="Verbose logging")
     parser.add_argument(
         "--seed",
@@ -60,6 +72,7 @@ def main():
         use_browser=not args.no_browser,
         verbose=args.verbose,
         seed=args.seed,
+        embeddings=args.embeddings,
     )
     run_server(app, host=args.host, port=args.port)
 

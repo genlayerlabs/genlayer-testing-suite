@@ -7,7 +7,6 @@ can be routed to real services.
 
 from __future__ import annotations
 
-import builtins
 import copy
 import hashlib
 import inspect
@@ -25,10 +24,12 @@ from typing import Any
 from gltest.direct.loader import (
     _allocate_contract,
     _patch_run_nondet_for_direct_mode,
+    contract_root,
     create_address,
     deploy_contract,
     load_contract_class,
 )
+from gltest.direct.runner_root import use_root
 from gltest.direct.sdk_compat import (
     import_address,
     import_calldata,
@@ -44,8 +45,6 @@ from .tx_decoder import (
     decode_calldata_bytes,
     encode_calldata_result,
 )
-
-_real_open = builtins.open
 
 
 class CalleeVMError(BaseException):
@@ -79,6 +78,7 @@ class SimEngine:
         llm_handler: Callable | None = None,
         num_validators: int = 1,
         max_rotations: int = 3,
+        embeddings: str | None = None,
     ):
         self.state = state
         self.num_validators = num_validators
@@ -88,6 +88,7 @@ class SimEngine:
         self._persistent_web_mocks: dict[str, Any] = {}
         self.vm = VMContext()
         self.vm.sender = create_address("default_deployer")
+        self.vm.embeddings = embeddings
         # Keep contract-visible chain id aligned with RPC chain id.
         self.vm._chain_id = state.chain_id
         self._activated = False
@@ -111,8 +112,6 @@ class SimEngine:
         # Cross-contract activity captured during a top-level call.
         # Used to expose Studio-like triggered transaction graphs.
         self._captured_triggered_ops: list[dict[str, Any]] = []
-        # Virtual filesystem: /contract/ → extracted temp dir (for ZIP packages)
-        self._vfs_contract_dir: str | None = None
         # Snapshots
         self._snapshots: dict[int, dict] = {}
         self._snapshot_counter: int = 0
@@ -130,7 +129,6 @@ class SimEngine:
         self._activated = True
         self._install_cloudpickle_bypass()
         self.install_cross_contract_hook()
-        self._install_vfs_open_patch()
 
     def deactivate(self) -> None:
         """Deactivate the VM context (call at shutdown)."""
@@ -139,7 +137,6 @@ class SimEngine:
         self._activation_ctx.__exit__(None, None, None)
         self._activated = False
         self._activation_ctx = None
-        builtins.open = _real_open
 
     def create_snapshot(self) -> int:
         """Snapshot engine + state store. Returns snapshot ID."""
@@ -345,7 +342,8 @@ class SimEngine:
 
         self._call_depth += 1
         try:
-            result = method(*args, **kwargs)
+            with use_root(contract_root(instance)):
+                result = method(*args, **kwargs)
         except CalleeVMError as e:
             raise ContractVMError(str(e)) from None
         except HarnessError as e:
@@ -477,10 +475,7 @@ class SimEngine:
                 extract_dir.mkdir(parents=True, exist_ok=True)
                 with zipfile.ZipFile(io.BytesIO(code_bytes)) as zf:
                     zf.extractall(extract_dir)
-            # Set VFS mapping so /contract/* reads redirect here
             contract_dir = extract_dir / "contract"
-            if contract_dir.is_dir():
-                self._vfs_contract_dir = str(contract_dir)
             # Entry point: contract/__init__.py (standard gltest ZIP layout)
             entry = contract_dir / "__init__.py"
             if not entry.exists():
@@ -493,20 +488,6 @@ class SimEngine:
         tmp_path = str(Path(tempfile.gettempdir()) / f"glsim_contract_{code_hash}.py")
         Path(tmp_path).write_bytes(code_bytes)
         return tmp_path
-
-    def _install_vfs_open_patch(self) -> None:
-        """Patch builtins.open to redirect /contract/ reads to extracted temp dir."""
-        engine = self
-
-        def patched_open(filename, *args, **kwargs):
-            fname = str(filename)
-            vfs_dir = engine._vfs_contract_dir
-            if vfs_dir and fname.startswith("/contract/"):
-                redirected = fname.replace("/contract/", vfs_dir + "/", 1)
-                return _real_open(redirected, *args, **kwargs)
-            return _real_open(filename, *args, **kwargs)
-
-        builtins.open = patched_open
 
     def call_from_calldata(
         self,
@@ -582,6 +563,7 @@ class SimEngine:
 
         self._reset_contract_registry()
         vm = VMContext()
+        vm.embeddings = self.vm.embeddings
         with vm.activate():
             cls = load_contract_class(path, vm, sdk_version=None)
         self._class_cache[path_key] = cls
@@ -931,7 +913,8 @@ class SimEngine:
 
         try:
             method = getattr(instance, method_name)
-            result = method(*args, **kwargs)
+            with use_root(contract_root(instance)):
+                result = method(*args, **kwargs)
             encoded = calldata.encode(result)
             print(
                 f"[cross-contract] {addr_key}.{method_name}() → OK (result type={type(result).__name__})"

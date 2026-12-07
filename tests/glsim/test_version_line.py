@@ -9,6 +9,7 @@ import pytest
 from glsim.engine import SimEngine
 from glsim.state import StateStore
 from gltest.direct import sdk_loader
+from gltest.direct.runners import RunnerError
 
 SOURCE = """\
 import genlayer as gl
@@ -48,7 +49,7 @@ def engine(monkeypatch, tmp_path) -> Iterator[SimEngine]:
 def _package(version: str) -> bytes:
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w") as archive:
-        archive.writestr("runner.json", '{ "Depends": "py-genlayer:latest" }')
+        archive.writestr("runner.json", '{ "Depends": "py-genlayer-multi:latest" }')
         archive.writestr("version", version)
         archive.writestr("contract/__init__.py", SOURCE)
     return buffer.getvalue()
@@ -62,12 +63,12 @@ def test_single_file_version_line(engine, tmp_path):
 
     address, _ = engine.deploy(str(shipped))
     assert engine.call_method(address, "ping") == "pong"
-    with pytest.raises(ValueError, match=r"GenVM v9\.0\.0, major 9"):
+    with pytest.raises(RunnerError, match=r"major_mismatch.*GenVM v9\.0\.0, major 9"):
         engine.deploy(str(unshipped))
 
 
 def test_package_version_file(engine):
     address, _ = engine.deploy_from_code(_package("v0.4.0\n"), b"")
     assert engine.call_method(address, "ping") == "pong"
-    with pytest.raises(ValueError, match=r"GenVM v9\.0\.0, major 9"):
+    with pytest.raises(RunnerError, match=r"major_mismatch.*GenVM v9\.0\.0, major 9"):
         engine.deploy_from_code(_package("v9.0.0"), b"")

@@ -98,9 +98,15 @@ direct_vm.strict_mocks = True
 
 # Pickling validation (catch production serialization issues)
 direct_vm.check_pickling = True
+
+# Embeddings: the real all-MiniLM-L6-v2 model by default, or hash vectors for speed
+direct_vm.embeddings = "mock"    # or @pytest.mark.embeddings("mock"), --embeddings mock, GLTEST_EMBEDDINGS=mock
 ```
 
-**[Full Direct Mode Documentation](docs/direct-runner.md)** — fixtures, cheatcodes, validator testing, limitations, and complete examples.
+Contracts run with their runners' `runner.json` actions applied as GenVM applies them: dependencies, mapped files such as
+a multi-file contract's `/contract/`, and environment variables.
+
+**[Full Direct Mode Documentation](docs/direct-runner.md)** — fixtures, cheatcodes, validator testing, embeddings, limitations, and complete examples.
 
 ---
 
