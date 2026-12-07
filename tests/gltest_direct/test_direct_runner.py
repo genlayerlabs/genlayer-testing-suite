@@ -11,6 +11,7 @@ Tests the full flow of:
 
 import hashlib
 import os
+import re
 import sys
 import warnings
 from pathlib import Path
@@ -34,6 +35,25 @@ class Immediate(gl.contract.Contract):
     @gl.public.write
     def refuse(self) -> None:
         gl.vm.UserError.immediate({"code": 7})
+"""
+
+PROMPT_CONTRACT = """# { "Depends": "py-genlayer:latest" }
+import genlayer as gl
+
+
+class Prompts(gl.contract.Contract):
+    def __init__(self):
+        pass
+
+    @gl.public.write
+    def ask(self) -> list:
+        def leader():
+            return [
+                gl.nondet.exec_prompt("json score", response_format="json"),
+                gl.nondet.exec_prompt("text score"),
+            ]
+
+        return gl.eq_principle.strict_eq(leader)
 """
 
 
@@ -207,6 +227,39 @@ class TestMocking:
 
         assert vm._match_web_mock("any") is None
         assert vm._match_llm_mock("any") is None
+
+    @pytest.mark.parametrize("response_format", ["json", "text"])
+    @pytest.mark.parametrize(
+        ("mock", "answer"),
+        [
+            ('{"score": 1}', '{"score": 1}'),
+            ("42", "42"),
+            # glsim installs JSON-RPC mocks, which may be parsed JSON values
+            ({"score": 1}, '{"score": 1}'),
+        ],
+    )
+    def test_llm_mock_answers_with_text(self, response_format, mock, answer):
+        """GenVM hands the SDK the model's text, which it parses in JSON mode."""
+        from gltest.direct.wasi_mock import _handle_llm_request
+
+        vm = VMContext()
+        vm._llm_mocks.append((re.compile(".*"), mock))
+
+        result = _handle_llm_request(
+            vm, {"prompt": "rate", "response_format": response_format}
+        )
+        assert result == {"ok": answer}
+
+    def test_llm_mocks_reach_exec_prompt(self, direct_vm, direct_deploy, tmp_path):
+        """JSON-mode prompts get the parsed mock, text-mode ones the raw text."""
+        contract = tmp_path / "prompts.py"
+        contract.write_text(PROMPT_CONTRACT)
+        direct_vm.mock_llm(r"^json", '{"score": 7}')
+        direct_vm.mock_llm(r"^text", '{"score": 7}')
+
+        prompts = direct_deploy(str(contract))
+
+        assert prompts.ask() == [{"score": 7}, '{"score": 7}']
 
 
 class TestExpectRevert:

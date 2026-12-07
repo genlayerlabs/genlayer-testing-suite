@@ -11,7 +11,6 @@ This module is injected into sys.modules before importing contracts.
 
 from __future__ import annotations
 
-import contextlib
 import io
 import os
 import struct
@@ -308,7 +307,8 @@ def _handle_web_render(vm: VMContext, data: Any) -> Any:
 def _handle_llm_request(vm: VMContext, data: Any) -> Any:
     """Handle LLM prompt request using mocks.
 
-    Auto-parses JSON strings so exec_prompt(response_format='json') gets a dict.
+    Answers with the model's text in every response format, as GenVM does: the
+    SDK parses it itself for exec_prompt(response_format='json').
     """
     import json as _json
 
@@ -316,10 +316,9 @@ def _handle_llm_request(vm: VMContext, data: Any) -> Any:
 
     response = vm._match_llm_mock(prompt)
     if response is not None:
-        # Auto-parse JSON strings (exec_prompt with response_format='json' expects dict)
-        if isinstance(response, str):
-            with contextlib.suppress(ValueError, TypeError):
-                response = _json.loads(response)
+        # A non-text mock, a dict from mock_llm or glsim JSON-RPC, answers as JSON
+        if not isinstance(response, str):
+            response = _json.dumps(response)
         return {"ok": response}
 
     # Strict mock mode: fail fast on unmocked requests
