@@ -37,6 +37,17 @@ def import_lazy() -> Any:
     return import_types().Lazy
 
 
+def import_vm_result_abi() -> tuple[Any, Any]:
+    """Return the v0.3 ``UserError`` and sub-VM ``ResultCode``."""
+    # SDK is downloaded at runtime
+    from genlayer.vm import UserError  # pyright: ignore[reportMissingImports]
+    from genlayer.vm.public_abi import (  # pyright: ignore[reportMissingImports]
+        ResultCode,
+    )
+
+    return UserError, ResultCode
+
+
 def _coerce_address(value: Any) -> Any:
     if value is _UNSET or value is None:
         return value

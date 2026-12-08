@@ -140,23 +140,27 @@ contract/
 runner.json        # Dependencies
 ```
 
-Contracts that read sibling files via `open("/contract/OtherModule.py")` work — glsim patches `builtins.open` to redirect `/contract/*` paths to the extracted package directory.
+A version file beside `runner.json` names the GenVM version. Contracts that read sibling files via
+`open("/contract/OtherModule.py")` work, as the runners map the package under `/contract/`, see
+[GenVM Libraries](#genvm-libraries).
 
 ### Cross-Contract Calls
 
 Contracts using `gl.contract.deploy()`, `gl.contract.get_at().view()`, and `gl.contract.get_at().emit()` work. glsim handles:
 - **EmitInternalDeployMessage** — deploys child contract with isolated storage
-- **CallContract** — calls method on deployed contract, returns result
+- **CallContract** — calls method on deployed contract, returns result; as in GenVM, a callee user error reaches the caller as `gl.vm.UserError`, and a callee VM error aborts the caller unless it calls with `view(catch_vm_error=True)`
 - **EmitInternalMessage** — fire-and-forget call (no return value)
 
-### GenVM Library Stubs
+### GenVM Libraries
 
-Contracts that depend on GenVM-only libraries (e.g. `genlayer_embeddings`) work via built-in stubs:
-- `VecDB` — in-memory vector store with insert/knn
-- `SentenceTransformer` — returns deterministic pseudo-embeddings
-- `EuclideanDistanceSquared` — distance metric stub
-
-The stubs are automatically installed when glsim starts. The real GenVM SDK libraries (`py-genlayer`, `py-lib-genlayer-std`) are downloaded from GitHub releases on first use and cached at `~/.cache/gltest-direct/`.
+Contracts run on the GenVM runners their `Depends` header names, downloaded from GitHub releases on first use and
+cached at `~/.cache/gltest-direct/`, with their `runner.json` actions applied as GenVM applies them: the files they map,
+such as a multi-file contract's `/contract/`, and the variables they set are what the contract sees. As in GenVM, a
+contract that imports `genlayer_embeddings` must depend on `py-lib-genlayer-embeddings`, which brings its `VecDB` and the
+`all-MiniLM-L6-v2` model; `SentenceTransformer` runs that model. `glsim --embeddings mock` replaces the model with
+vectors derived from a hash of the text, for speed, see [Embeddings](../docs/direct-runner.md#embeddings). The
+contract's version line picks the executor line, see
+[Runners and SDK Versions](../docs/direct-runner.md#runners-and-sdk-versions)
 
 ### Snapshots
 
@@ -204,6 +208,8 @@ Options:
   --chain-id ID        Network/chain id reported by RPC (default: 61127)
   --llm-provider P     Default LLM provider, e.g. openai:gpt-4o
   --no-browser         Disable Playwright browser for web requests
+  --embeddings MODE    real runs the embedding model, mock hashes the text
+                       (default: $GLTEST_EMBEDDINGS, else real)
   --verbose, -v        Verbose logging
 ```
 
@@ -229,7 +235,7 @@ SimEngine (wraps gltest.direct)
   ├── VMContext (cheatcodes, mocks)
   ├── InmemManager (per-contract storage)
   ├── Cross-contract hooks
-  └── GenVM stubs
+  └── GenVM runners (files, environment, embedding models)
   ↓
 StateStore (accounts, transactions, contracts)
 ```
@@ -252,5 +258,12 @@ Each contract gets isolated storage. The VM context persists across requests, en
 
 - **In-memory state**: All state is lost when glsim restarts. Use snapshots within a session.
 - **No appeals**: Consensus runs one round (leader + validators + rotation) but no appeal mechanism.
-- **GenVM-only libraries**: Stubs provide basic functionality but not full fidelity (e.g., VecDB uses simple L2 distance, not cover trees).
+- **Embedding speed**: `SentenceTransformer` runs the real model on the host, about 1.5 s to build once per process;
+  `--embeddings mock` is faster, but similarity between its vectors carries no meaning.
+- **VM error payloads**: a contract's VM error reads `<address>.<method>(): <exception>`, not GenVM's code, such as
+  `invalid_contract ...` or `exit_code 1`. Errors from loading its runners carry the code first, as
+  `invalid_contract major_mismatch: ...`.
+- **Deterministic runners only**: `runner.json` is applied in deterministic mode, and nondeterministic blocks run with
+  the same files and environment, where GenVM takes the `When` `!det` branches for them.
+- **Cache growth**: see [Limitations](../docs/direct-runner.md#limitations) of direct mode.
 - **No gas metering**: Gas-related RPCs return 0.

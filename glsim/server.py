@@ -21,6 +21,7 @@ from .tx_decoder import (
     ADDRESS_ZERO,
     CONSENSUS_CONTRACT_ADDR,
     NEW_TRANSACTION_TOPIC,
+    calldata_method,
     decode_calldata_bytes,
     decode_gen_call_data,
     decode_genlayer_payload,
@@ -841,9 +842,8 @@ def _rpc_gen_call(state: StateStore, engine: SimEngine, params: dict) -> Any:
     # Decode RLP: [calldata_bytes, leader_only_flag]
     calldata_bytes, _leader_only = decode_gen_call_data(data_hex)
 
-    # The SDK uses an empty key for the method; also accept the legacy shape.
     cd = decode_calldata_bytes(calldata_bytes)
-    method = cd.get("", cd.get("method"))
+    method = calldata_method(cd)
     args = cd.get("args", [])
     kwargs = cd.get("kwargs", {})
 
@@ -914,7 +914,7 @@ def _rpc_sim_call_sdk(state: StateStore, engine: SimEngine, params: dict) -> Any
 
         calldata_bytes, _leader_only = decode_gen_call_data(data_hex)
         cd = decode_calldata_bytes(calldata_bytes)
-        method = cd.get("", cd.get("method"))
+        method = calldata_method(cd)
         args = cd.get("args", [])
         kwargs = cd.get("kwargs", {})
 
@@ -1283,8 +1283,13 @@ def create_app(
     use_browser: bool = False,
     verbose: bool = False,
     seed: str | None = None,
+    embeddings: str | None = None,
 ) -> FastAPI:
-    """Create and configure the glsim FastAPI app."""
+    """Create and configure the glsim FastAPI app.
+
+    ``embeddings`` is ``"real"`` or ``"mock"``, see ``VMContext.embeddings``;
+    None defers to GLTEST_EMBEDDINGS, then the default.
+    """
 
     web_handler = None
     llm_handler = None
@@ -1303,6 +1308,7 @@ def create_app(
         llm_handler=llm_handler,
         num_validators=num_validators,
         max_rotations=max_rotations,
+        embeddings=embeddings,
     )
 
     @asynccontextmanager

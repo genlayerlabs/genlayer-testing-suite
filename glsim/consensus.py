@@ -15,6 +15,9 @@ from typing import TYPE_CHECKING, Any
 if TYPE_CHECKING:
     from .engine import SimEngine
 
+from gltest.direct.loader import validator_root
+from gltest.direct.runner_root import use_root
+
 from .state import TxStatus
 
 
@@ -115,7 +118,9 @@ def _run_validators(vm, captured, num_validators):
         for stored_result, _leader_fn, validator_fn in captured:
             try:
                 wrapped = gl_vm.Return(calldata=stored_result)
-                if not validator_fn(wrapped):
+                with use_root(validator_root(validator_fn)):
+                    agrees = validator_fn(wrapped)
+                if not agrees:
                     all_agree = False
                     break
             except Exception:

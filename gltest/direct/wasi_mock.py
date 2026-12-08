@@ -11,7 +11,6 @@ This module is injected into sys.modules before importing contracts.
 
 from __future__ import annotations
 
-import contextlib
 import io
 import os
 import struct
@@ -44,6 +43,27 @@ def get_vm() -> VMContext:
     if vm is None:
         raise RuntimeError("No VM context active. Call VMContext.activate() first.")
     return vm
+
+
+def get_vm_or_none() -> VMContext | None:
+    return getattr(_local, "vm", None)
+
+
+type _State = tuple[VMContext, int, dict]
+
+
+def save_state() -> _State | None:
+    """The active VM context and its fds, None without one."""
+    vm = getattr(_local, "vm", None)
+    if vm is None:
+        return None
+    return vm, _local.fd_counter, _local.fd_buffers
+
+
+def restore_state(state: _State) -> None:
+    """Make a saved context active again, closing what replaced it."""
+    clear_vm()
+    _local.vm, _local.fd_counter, _local.fd_buffers = state
 
 
 def clear_vm() -> None:
@@ -165,6 +185,9 @@ def _handle_gl_call(vm: VMContext, request: Any) -> Any:
         vm._return_value = request["Return"]
         vm._returned = True
         return None
+
+    if "UserError" in request:
+        raise ContractRollback(request["UserError"])
 
     if "Rollback" in request:
         raise ContractRollback(request["Rollback"])
@@ -305,7 +328,8 @@ def _handle_web_render(vm: VMContext, data: Any) -> Any:
 def _handle_llm_request(vm: VMContext, data: Any) -> Any:
     """Handle LLM prompt request using mocks.
 
-    Auto-parses JSON strings so exec_prompt(response_format='json') gets a dict.
+    Answers with the model's text in every response format, as GenVM does: the
+    SDK parses it itself for exec_prompt(response_format='json').
     """
     import json as _json
 
@@ -313,10 +337,9 @@ def _handle_llm_request(vm: VMContext, data: Any) -> Any:
 
     response = vm._match_llm_mock(prompt)
     if response is not None:
-        # Auto-parse JSON strings (exec_prompt with response_format='json' expects dict)
-        if isinstance(response, str):
-            with contextlib.suppress(ValueError, TypeError):
-                response = _json.loads(response)
+        # A non-text mock, a dict from mock_llm or glsim JSON-RPC, answers as JSON
+        if not isinstance(response, str):
+            response = _json.dumps(response)
         return {"ok": response}
 
     # Strict mock mode: fail fast on unmocked requests
@@ -390,11 +413,16 @@ def patched_fdopen(fd_arg: int, mode: str = "r", *args, **kwargs):
 
 
 class ContractRollback(Exception):
-    """Raised when a contract calls gl.rollback()."""
+    """Raised when a contract ends with a user error it did not raise as an exception.
 
-    def __init__(self, message: str):
-        self.message = message
-        super().__init__(message)
+    That is ``gl.vm.UserError.immediate``, or ``gl.rollback`` of older SDKs.
+    ``data`` is the error's calldata, ``message`` its text.
+    """
+
+    def __init__(self, data: Any):
+        self.data = data
+        self.message = data if isinstance(data, str) else repr(data)
+        super().__init__(self.message)
 
 
 class MockNotFoundError(Exception):

@@ -21,18 +21,51 @@ from typing import Any
 
 import pytest
 
-from .loader import create_address, create_test_addresses, deploy_contract
+from .loader import (
+    DEFAULT_EMBEDDINGS,
+    EMBEDDINGS_ENV,
+    EMBEDDINGS_MODES,
+    check_embeddings_mode,
+    create_address,
+    create_test_addresses,
+    deploy_contract,
+)
 from .vm import VMContext
 
 
+def pytest_addoption(parser: pytest.Parser) -> None:
+    parser.addoption(
+        "--embeddings",
+        choices=EMBEDDINGS_MODES,
+        default=None,
+        help=(
+            "How direct mode embeds text with genlayer_embeddings: real runs the "
+            f"model, mock hashes the text (default: ${EMBEDDINGS_ENV}, else "
+            f"{DEFAULT_EMBEDDINGS})"
+        ),
+    )
+
+
+def _embeddings_for(request: pytest.FixtureRequest) -> str | None:
+    marker = request.node.get_closest_marker("embeddings")
+    if marker is not None:
+        if len(marker.args) != 1 or marker.kwargs:
+            raise pytest.UsageError(
+                f"{request.node.nodeid}: use @pytest.mark.embeddings('real' or 'mock')"
+            )
+        return check_embeddings_mode(marker.args[0], "@pytest.mark.embeddings")
+    return request.config.getoption("--embeddings", default=None)
+
+
 @pytest.fixture
-def direct_vm() -> Iterator[VMContext]:
+def direct_vm(request: pytest.FixtureRequest) -> Iterator[VMContext]:
     """
     Provides a fresh VMContext for each test.
     The VM is automatically activated for the test scope.
     """
     ctx = VMContext()
     ctx.sender = create_address("default_sender")
+    ctx.embeddings = _embeddings_for(request)
 
     with ctx.activate():
         yield ctx
@@ -112,6 +145,11 @@ def pytest_configure(config):
     config.addinivalue_line(
         "markers",
         "direct: mark test as using direct contract execution (no simulator)",
+    )
+    config.addinivalue_line(
+        "markers",
+        "embeddings(mode): run genlayer_embeddings models for real or mock them "
+        "with text hashes in this test; mode is 'real' or 'mock'",
     )
 
 
