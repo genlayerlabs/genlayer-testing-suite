@@ -727,7 +727,7 @@ wheels = [
 
 [[package]]
 name = "genlayer-test"
-version = "0.30.0rc2"
+version = "0.31.0rc1"
 source = { editable = "." }
 dependencies = [
     { name = "colorama" },

@@ -2,6 +2,149 @@
 
 <!-- version list -->
 
+## v0.31.0-rc.1 (2026-12-09)
+
+### Bug Fixes
+
+- **artifacts**: Pack only files of a multi-file contract 🐛
+  ([`b201510`](https://github.com/genlayerlabs/genlayer-testing-suite/commit/b201510a6e9f79f3ab362252c2441ab348465d21))
+
+- **cli**: Convert string paths in PathConfig 🐛
+  ([#166](https://github.com/genlayerlabs/genlayer-testing-suite/pull/166),
+  [`aa8f27f`](https://github.com/genlayerlabs/genlayer-testing-suite/commit/aa8f27fa87e76702a8b62aa6445b4b49320ca93c))
+
+- **direct**: Answer LLM prompts with text in JSON mode 🐛
+  ([`1a5cba0`](https://github.com/genlayerlabs/genlayer-testing-suite/commit/1a5cba0565d0325dbd75139d0b9914ea71455e5f))
+
+- **direct**: Type direct mode and fix the bugs it surfaced 🐛
+  ([#166](https://github.com/genlayerlabs/genlayer-testing-suite/pull/166),
+  [`aa8f27f`](https://github.com/genlayerlabs/genlayer-testing-suite/commit/aa8f27fa87e76702a8b62aa6445b4b49320ca93c))
+
+- **glsim**: Read the SDK method key on contract calls 🐛
+  ([`13e7074`](https://github.com/genlayerlabs/genlayer-testing-suite/commit/13e7074d7588999dc32807577777041f6cfaf1dd))
+
+- **glsim**: Use the real genlayer_embeddings instead of a stub 🐛
+  ([`af9918b`](https://github.com/genlayerlabs/genlayer-testing-suite/commit/af9918ba0617c8db86481146a103042d2e0e44d6))
+
+- **gltest**: Fall back to data when tx_data_decoded is null 🐛
+  ([#166](https://github.com/genlayerlabs/genlayer-testing-suite/pull/166),
+  [`aa8f27f`](https://github.com/genlayerlabs/genlayer-testing-suite/commit/aa8f27fa87e76702a8b62aa6445b4b49320ca93c))
+
+- **gltest**: Reject unknown transaction_context keys 🐛
+  ([#166](https://github.com/genlayerlabs/genlayer-testing-suite/pull/166),
+  [`aa8f27f`](https://github.com/genlayerlabs/genlayer-testing-suite/commit/aa8f27fa87e76702a8b62aa6445b4b49320ca93c))
+
+- **helpers**: Show the rpc response when a snapshot call fails 🥅
+  ([#166](https://github.com/genlayerlabs/genlayer-testing-suite/pull/166),
+  [`aa8f27f`](https://github.com/genlayerlabs/genlayer-testing-suite/commit/aa8f27fa87e76702a8b62aa6445b4b49320ca93c))
+
+### Build System
+
+- Add pre-commit hooks for Black, links and commit messages 🔧
+  ([`b4b4d9c`](https://github.com/genlayerlabs/genlayer-testing-suite/commit/b4b4d9c8a77ac4856198f2bdf420bd39a2a4bf1d))
+
+- **deps**: Add pyright and type-check the project ➕
+  ([#166](https://github.com/genlayerlabs/genlayer-testing-suite/pull/166),
+  [`aa8f27f`](https://github.com/genlayerlabs/genlayer-testing-suite/commit/aa8f27fa87e76702a8b62aa6445b4b49320ca93c))
+
+- **release**: Relock uv.lock in the release commit 🔧
+  ([`4c6be62`](https://github.com/genlayerlabs/genlayer-testing-suite/commit/4c6be62013ee233e6af015a07c0b085d81fa4950))
+
+### Chores
+
+- Enable ruff and pyright, add code owners, fix what they found
+  ([#166](https://github.com/genlayerlabs/genlayer-testing-suite/pull/166),
+  [`aa8f27f`](https://github.com/genlayerlabs/genlayer-testing-suite/commit/aa8f27fa87e76702a8b62aa6445b4b49320ca93c))
+
+- **github**: Add code owners 👥
+  ([#166](https://github.com/genlayerlabs/genlayer-testing-suite/pull/166),
+  [`aa8f27f`](https://github.com/genlayerlabs/genlayer-testing-suite/commit/aa8f27fa87e76702a8b62aa6445b4b49320ca93c))
+
+- **lint**: Configure ruff and apply its safe fixes 🚨
+  ([#166](https://github.com/genlayerlabs/genlayer-testing-suite/pull/166),
+  [`aa8f27f`](https://github.com/genlayerlabs/genlayer-testing-suite/commit/aa8f27fa87e76702a8b62aa6445b4b49320ca93c))
+
+- **lint**: Fix the remaining ruff findings 🚨
+  ([#166](https://github.com/genlayerlabs/genlayer-testing-suite/pull/166),
+  [`aa8f27f`](https://github.com/genlayerlabs/genlayer-testing-suite/commit/aa8f27fa87e76702a8b62aa6445b4b49320ca93c))
+
+- **types**: Make gltest, gltest_cli and glsim pass pyright 🏷️
+  ([#166](https://github.com/genlayerlabs/genlayer-testing-suite/pull/166),
+  [`aa8f27f`](https://github.com/genlayerlabs/genlayer-testing-suite/commit/aa8f27fa87e76702a8b62aa6445b4b49320ca93c))
+
+### Code Style
+
+- Apply Black 🎨
+  ([`d496bbc`](https://github.com/genlayerlabs/genlayer-testing-suite/commit/d496bbc39e062beb6cf107d4f553d5e32ed77e49))
+
+- **glsim**: Drop the blank line left by the removed import 🎨
+  ([#166](https://github.com/genlayerlabs/genlayer-testing-suite/pull/166),
+  [`aa8f27f`](https://github.com/genlayerlabs/genlayer-testing-suite/commit/aa8f27fa87e76702a8b62aa6445b4b49320ca93c))
+
+### Continuous Integration
+
+- Reuse shared checks and branch actions from github-actions ♻️
+  ([#168](https://github.com/genlayerlabs/genlayer-testing-suite/pull/168),
+  [`3cbf89d`](https://github.com/genlayerlabs/genlayer-testing-suite/commit/3cbf89dc986b1ad737a55c9b34ce7503a4de1203))
+
+- **pre-commit**: Run ruff and pyright as hooks 🔧
+  ([#166](https://github.com/genlayerlabs/genlayer-testing-suite/pull/166),
+  [`aa8f27f`](https://github.com/genlayerlabs/genlayer-testing-suite/commit/aa8f27fa87e76702a8b62aa6445b4b49320ca93c))
+
+- **tests**: Run pre-commit and gate PRs on a validate-end job 🔧
+  ([`f9928cb`](https://github.com/genlayerlabs/genlayer-testing-suite/commit/f9928cb0dc27d8256fa69c097c3d39b21a2a2170))
+
+### Documentation
+
+- **contributing**: Correct the example suite and check names 📝
+  ([`dc532f9`](https://github.com/genlayerlabs/genlayer-testing-suite/commit/dc532f9ab0637b6b474990b1baaba0556af7c727))
+
+- **contributing**: Restructure contributor docs and agent skills 📝
+  ([`5df204b`](https://github.com/genlayerlabs/genlayer-testing-suite/commit/5df204b12e9eb9f96879e621965ed25c86b2637a))
+
+### Features
+
+- **direct**: Apply runner.json actions as GenVM does ✨
+  ([`fbb4c12`](https://github.com/genlayerlabs/genlayer-testing-suite/commit/fbb4c1237db95c8af30944da4b38a8d3a87d3b6e))
+
+- **direct**: Pick the executor line from the contract's version line ✨
+  ([`0f0138d`](https://github.com/genlayerlabs/genlayer-testing-suite/commit/0f0138d9a46e7e87634851b2bf335df566f7e4bd))
+
+### Refactoring
+
+- **gltest**: List SimConfig keys through the TypedDict key sets ♻️
+  ([#166](https://github.com/genlayerlabs/genlayer-testing-suite/pull/166),
+  [`aa8f27f`](https://github.com/genlayerlabs/genlayer-testing-suite/commit/aa8f27fa87e76702a8b62aa6445b4b49320ca93c))
+
+- **scripts**: Move repository scripts under support/scripts 🚚
+  ([`5c253a0`](https://github.com/genlayerlabs/genlayer-testing-suite/commit/5c253a0c37b1f01ee47d98c8aad112cfbee50eee))
+
+### Testing
+
+- Make the suites pass pyright 🏷️
+  ([#166](https://github.com/genlayerlabs/genlayer-testing-suite/pull/166),
+  [`aa8f27f`](https://github.com/genlayerlabs/genlayer-testing-suite/commit/aa8f27fa87e76702a8b62aa6445b4b49320ca93c))
+
+- Move the v0.30 regression tests into the suites CI runs 🧪
+  ([#166](https://github.com/genlayerlabs/genlayer-testing-suite/pull/166),
+  [`aa8f27f`](https://github.com/genlayerlabs/genlayer-testing-suite/commit/aa8f27fa87e76702a8b62aa6445b4b49320ca93c))
+
+- **direct**: Cover an empty web mock 🧪
+  ([#166](https://github.com/genlayerlabs/genlayer-testing-suite/pull/166),
+  [`aa8f27f`](https://github.com/genlayerlabs/genlayer-testing-suite/commit/aa8f27fa87e76702a8b62aa6445b4b49320ca93c))
+
+- **glsim**: Assert the leader-only nondet result and drop dead setup 🧪
+  ([#166](https://github.com/genlayerlabs/genlayer-testing-suite/pull/166),
+  [`aa8f27f`](https://github.com/genlayerlabs/genlayer-testing-suite/commit/aa8f27fa87e76702a8b62aa6445b4b49320ca93c))
+
+### Breaking Changes
+
+- **direct**: A contract without a runner header now fails to load, as in GenVM; add a `# {
+  "Depends": "py-genlayer:<hash>" }` header. Embeddings run the real model by default; pass
+  --embeddings mock (or GLTEST_EMBEDDINGS=mock) for the old hashed vectors. setup_sdk_paths raises
+  on a contract path that does not exist.
+
+
 ## v0.30.0 (2026-11-23)
 
 ### Bug Fixes
