@@ -2,6 +2,20 @@
 
 <!-- version list -->
 
+## v0.30.3 (2026-12-30)
+
+### Bug Fixes
+
+- **glsim**: Only serve browser requests from local pages 🔒️
+  ([`7f4f15e`](https://github.com/genlayerlabs/genlayer-testing-suite/commit/7f4f15ed3c0d1b08ad10c66f281906e0060ca636))
+
+### Chores
+
+- **ci**: Make v0.31-dev the active dev branch 🔧
+  ([#162](https://github.com/genlayerlabs/genlayer-testing-suite/pull/162),
+  [`dc74acd`](https://github.com/genlayerlabs/genlayer-testing-suite/commit/dc74acd6fbd698691f01c5f00b2c31faa00dd8af))
+
+
 ## v0.30.2 (2026-11-26)
 
 ### Bug Fixes
