@@ -53,6 +53,17 @@ def main():
             f"{DEFAULT_EMBEDDINGS})"
         ),
     )
+    parser.add_argument(
+        "--allow-origin",
+        action="append",
+        default=[],
+        metavar="ORIGIN",
+        help=(
+            "Website origin allowed to call glsim from a browser, such as "
+            "https://app.example.com; repeatable. Local pages and browser "
+            "extensions are always allowed"
+        ),
+    )
     parser.add_argument("--verbose", "-v", action="store_true", help="Verbose logging")
     parser.add_argument(
         "--seed",
@@ -73,6 +84,7 @@ def main():
         verbose=args.verbose,
         seed=args.seed,
         embeddings=args.embeddings,
+        allowed_origins=args.allow_origin,
     )
     run_server(app, host=args.host, port=args.port)
 
