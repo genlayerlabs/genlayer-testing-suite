@@ -204,8 +204,22 @@ Options:
   --chain-id ID        Network/chain id reported by RPC (default: 61127)
   --llm-provider P     Default LLM provider, e.g. openai:gpt-4o
   --no-browser         Disable Playwright browser for web requests
+  --allow-origin URL   Website origin allowed to call glsim from a browser,
+                       repeatable
   --verbose, -v        Verbose logging
 ```
+
+### Browser Access
+
+glsim runs contract code as your user, so `POST /api` only accepts browser requests from pages served on `localhost` and
+from browser extensions such as wallets. To use it from a page hosted elsewhere, allow that origin explicitly, and only
+if you trust everything served from it:
+
+```bash
+glsim --allow-origin https://app.example.com
+```
+
+Requests must be sent with `Content-Type: application/json`
 
 ## Prerequisites
 
