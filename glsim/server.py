@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 import re
 import traceback
+from collections.abc import Collection
 from contextlib import asynccontextmanager
 from dataclasses import asdict
 from datetime import datetime, timedelta, timezone
@@ -14,6 +15,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
+from .browser_guard import TRUSTED_ORIGIN_REGEX, rejection_reason
 from .state import DEFAULT_CHAIN_ID, StateStore, Transaction, TxStatus
 from .engine import SimEngine
 from .consensus import run_consensus
@@ -1190,8 +1192,13 @@ def create_app(
     use_browser: bool = False,
     verbose: bool = False,
     seed: str | None = None,
+    allowed_origins: Collection[str] = (),
 ) -> FastAPI:
-    """Create and configure the glsim FastAPI app."""
+    """Create and configure the glsim FastAPI app.
+
+    ``allowed_origins`` lists website origins that may call the server from a
+    browser, on top of local pages and browser extensions.
+    """
 
     web_handler = None
     llm_handler = None
@@ -1213,10 +1220,14 @@ def create_app(
         yield
         engine.deactivate()
 
+    # Browsers send origins without a trailing slash
+    allowed_origins = [origin.rstrip("/") for origin in allowed_origins]
+
     app = FastAPI(title="glsim", version="0.1.0", lifespan=lifespan)
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=["*"],
+        allow_origins=allowed_origins,
+        allow_origin_regex=TRUSTED_ORIGIN_REGEX,
         allow_methods=["*"],
         allow_headers=["*"],
     )
@@ -1232,6 +1243,13 @@ def create_app(
     # -- JSON-RPC endpoint --
     @app.post("/api")
     async def json_rpc(request: Request):
+        rejection = rejection_reason(request, allowed_origins)
+        if rejection is not None:
+            status_code, message = rejection
+            return JSONResponse(
+                _error(INVALID_REQUEST, message), status_code=status_code
+            )
+
         try:
             body = await request.json()
         except Exception:

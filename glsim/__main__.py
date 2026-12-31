@@ -38,6 +38,12 @@ def main():
         help="Disable Playwright browser for web requests (use httpx only)"
     )
     parser.add_argument(
+        "--allow-origin", action="append", default=[], metavar="ORIGIN",
+        help="Website origin allowed to call glsim from a browser, such as "
+             "https://app.example.com; repeatable. Local pages and browser "
+             "extensions are always allowed"
+    )
+    parser.add_argument(
         "--verbose", "-v", action="store_true", help="Verbose logging"
     )
     parser.add_argument(
@@ -57,6 +63,7 @@ def main():
         use_browser=not args.no_browser,
         verbose=args.verbose,
         seed=args.seed,
+        allowed_origins=args.allow_origin,
     )
     run_server(app, host=args.host, port=args.port)
 

@@ -32,6 +32,7 @@ glsim --seed my-test-seed
 | `--chain-id` | 61127 | Network chain ID |
 | `--llm-provider` | None | LLM provider:model (e.g., `openai:gpt-4o`) |
 | `--no-browser` | false | Use httpx instead of Playwright for web |
+| `--allow-origin` | None | Website origin allowed to call glsim from a browser, repeatable |
 | `--seed` | None | Deterministic seed for addresses |
 | `-v, --verbose` | false | Verbose logging |
 
